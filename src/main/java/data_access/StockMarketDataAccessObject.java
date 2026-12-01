@@ -7,6 +7,7 @@ import entity.HistoricalPrice;
 import entity.Stock;
 import use_case.ViewStockChartDataAccessInterface;
 import use_case.ViewStockListDataAccessInterface;
+import use_case.portfolio_summary.PortfolioSummaryStockDataAccessInterface;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -20,15 +21,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class StockMarketDataAccessObject
         implements ViewStockListDataAccessInterface,
-        ViewStockChartDataAccessInterface {
+        ViewStockChartDataAccessInterface,
+        PortfolioSummaryStockDataAccessInterface {
 
     private static final String QUOTE_URL =
             "https://api.twelvedata.com/quote?symbol=";
@@ -43,7 +44,7 @@ public class StockMarketDataAccessObject
     private final String apiKey;
 
     private final Map<String, CachedPrices> historicalCache =
-            new ConcurrentHashMap<>();
+            new HashMap<>();
 
     private record CachedPrices(
             List<HistoricalPrice> prices,
@@ -87,6 +88,15 @@ public class StockMarketDataAccessObject
     }
 
     @Override
+    public Optional<BigDecimal> findPrice(String symbol) {
+        Optional<Stock> stock = findStock(symbol);
+        if (stock.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(stock.get().getCurrentPrice());
+    }
+
+    @Override
     public List<HistoricalPrice> getHistoricalPrices(
             String symbol, int outputSize) {
 
@@ -103,30 +113,24 @@ public class StockMarketDataAccessObject
         String cacheKey = symbol.trim().toUpperCase()
                 + ":" + outputSize;
 
-        // Compute ensures concurrent requests for the same stock
-        // do not trigger duplicate API calls.
-        CachedPrices cached = historicalCache.compute(
-                cacheKey,
-                (key, existing) -> {
+        CachedPrices cached;
+        // Chart requests run in background workers, so protect the HashMap.
+        synchronized (historicalCache) {
+            cached = historicalCache.get(cacheKey);
+        }
+        if (cached != null && Instant.now().isBefore(cached.expiresAt())) {
+            return cached.prices();
+        }
 
-                    if (existing != null
-                            && Instant.now().isBefore(
-                            existing.expiresAt())) {
-                        return existing;
-                    }
-
-                    List<HistoricalPrice> prices =
-                            fetchHistoricalPrices(
-                                    symbol, outputSize);
-
-                    return new CachedPrices(
-                            List.copyOf(prices),
-                            Instant.now().plus(CACHE_DURATION)
-                    );
-                }
-        );
-
-        return cached.prices();
+        List<HistoricalPrice> prices =
+                fetchHistoricalPrices(symbol, outputSize);
+        CachedPrices updatedCache = new CachedPrices(
+                List.copyOf(prices),
+                Instant.now().plus(CACHE_DURATION));
+        synchronized (historicalCache) {
+            historicalCache.put(cacheKey, updatedCache);
+        }
+        return updatedCache.prices();
     }
 
     private List<HistoricalPrice> fetchHistoricalPrices(
@@ -165,8 +169,8 @@ public class StockMarketDataAccessObject
         }
 
         // Display historical prices from oldest to newest.
-        prices.sort(Comparator.comparing(
-                HistoricalPrice::getDate));
+        prices.sort((first, second) ->
+                first.getDate().compareTo(second.getDate()));
 
         return prices;
     }
@@ -202,9 +206,12 @@ public class StockMarketDataAccessObject
                     && "error".equals(
                     json.get("status").getAsString())) {
 
-                String message = json.has("message")
-                        ? json.get("message").getAsString()
-                        : "Unknown API error";
+                String message;
+                if (json.has("message")) {
+                    message = json.get("message").getAsString();
+                } else {
+                    message = "Unknown API error";
+                }
 
                 throw new IllegalStateException(
                         "Twelve Data error: " + message);

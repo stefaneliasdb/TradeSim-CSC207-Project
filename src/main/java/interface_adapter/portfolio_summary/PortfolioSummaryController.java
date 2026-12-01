@@ -1,7 +1,6 @@
 package interface_adapter.portfolio_summary;
 
 import use_case.portfolio_summary.PortfolioSummaryInputBoundary;
-import use_case.portfolio_summary.PortfolioSummaryInputData;
 
 public class PortfolioSummaryController {
     private final PortfolioSummaryInputBoundary input;
@@ -11,6 +10,6 @@ public class PortfolioSummaryController {
     }
 
     public void getSummary(String userID) {
-        input.execute(new PortfolioSummaryInputData(userID));
+        input.execute(new use_case.portfolio_summary.PortfolioSummaryInputData(userID));
     }
 }
