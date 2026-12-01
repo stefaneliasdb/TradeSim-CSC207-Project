@@ -11,7 +11,14 @@ import java.util.concurrent.TimeUnit;
 
 public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
     private SaveNetworthDataAccessInterface saveNetworthDataAccessObject;
+    private SavePortfolioDataAccessInterface savePortfolioDataAccessObject;
     // timed save of networth, start timer after logged in?
+
+    public SaveNetworthInteractor(SaveNetworthDataAccessInterface saveNetworthDataAccessObject,
+                                  SavePortfolioDataAccessInterface savePortfolioDataAccessObject) {
+        this.saveNetworthDataAccessObject = saveNetworthDataAccessObject;
+        this.savePortfolioDataAccessObject = savePortfolioDataAccessObject;
+    }
 
     private BigDecimal getPortfolioWorth(User user) {
         // Since getHoldings, getTotalValue, is not usable right now, i will create
@@ -48,6 +55,7 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
         String userId = saveNetworthInputData.getUserId();
         if (saveNetworthDataAccessObject.getUser(userId) != null) {
             User currentUser = saveNetworthDataAccessObject.getUser(userId);
+            currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userId));
             // TODO saveNetworthDAO will retrieve user's username, password, networth from SQL storage
             // TODO but Portfolio will be acquired in runtime storage
             repeatTask(1, currentUser);

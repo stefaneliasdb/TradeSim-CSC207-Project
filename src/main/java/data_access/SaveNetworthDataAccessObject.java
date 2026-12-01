@@ -2,6 +2,7 @@ package data_access;
 
 import entity.User;
 import use_case.view_networth.SaveNetworthDataAccessInterface;
+import use_case.view_networth.SavePortfolioDataAccessInterface;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -9,6 +10,7 @@ import java.time.LocalTime;
 
 public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInterface {
     private final String url = NetworthDataConfig.getUrl();
+    private SavePortfolioDataAccessObject savePortfolioDataAccessObject;
 
     public SaveNetworthDataAccessObject() {
         String sql = "CREATE TABLE IF NOT EXISTS userInfo (" +
@@ -46,6 +48,10 @@ public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInter
         }
     }
 
+    public void setPortfolioDataAccessObject (SavePortfolioDataAccessObject savePortfolioDataAccessObject) {
+        this.savePortfolioDataAccessObject = savePortfolioDataAccessObject;
+    }
+
     @Override
     public User getUser(String userId) {
         String sql = "SELECT userName, password FROM userInfo WHERE userId = ?";
@@ -58,8 +64,6 @@ public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInter
                     String userName = rs.getString("userName");
                     String password = rs.getString("password");
                     User user = new User(userName, password);
-                    // TODO make a runtime DAO for portfolio specifically and retreive the portfolio
-                    // TODO and use setPortfolio()
                     return user;
                 }
             }
