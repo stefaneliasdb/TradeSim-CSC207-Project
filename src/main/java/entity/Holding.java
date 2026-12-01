@@ -3,7 +3,7 @@ package entity;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-public record Holding(String symbol, int quantity, BigDecimal totalPurchaseCost,
+public record Holding(String symbol, int quantity, BigDecimal costBasis,
                       Instant firstPurchasedAt) {
     public Holding {
         if (symbol == null || symbol.isBlank()) {
@@ -12,9 +12,9 @@ public record Holding(String symbol, int quantity, BigDecimal totalPurchaseCost,
         if (quantity <= 0) {
             throw new IllegalArgumentException("Holding quantity must be positive.");
         }
-        if (totalPurchaseCost == null || totalPurchaseCost.signum() < 0) {
+        if (costBasis == null || costBasis.signum() < 0) {
             throw new IllegalArgumentException(
-                    "Total purchase cost must not be negative or null.");
+                    "Cost basis must not be negative or null.");
         }
         if (firstPurchasedAt == null) {
             throw new IllegalArgumentException("Purchase time is required.");

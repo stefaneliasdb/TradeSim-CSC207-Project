@@ -31,14 +31,15 @@ public class PortfolioSummaryInteractor implements PortfolioSummaryInputBoundary
             return;
         }
 
-        User user = users.findById(input.userID());
-        if (user == null) {
+        Optional<User> userResult = users.findById(input.userID());
+        if (userResult.isEmpty()) {
             output.present(new PortfolioSummaryOutputData(
                     PortfolioSummaryStatus.ACCOUNT_NOT_FOUND,
                     new ArrayList<>()));
             return;
         }
 
+        User user = userResult.get();
         List<PortfolioSummaryOutputData.Row> rows = new ArrayList<>();
         for (Holding holding : user.getPortfolio().getHoldings()) {
             Optional<BigDecimal> priceResult = stocks.findPrice(holding.symbol());
@@ -53,7 +54,7 @@ public class PortfolioSummaryInteractor implements PortfolioSummaryInputBoundary
                     .multiply(BigDecimal.valueOf(holding.quantity()));
             Optional<BigDecimal> percentChange =
                     calculatePercentChange(
-                            currentValue, holding.totalPurchaseCost());
+                            currentValue, holding.costBasis());
             rows.add(new PortfolioSummaryOutputData.Row(
                     holding.symbol(),
                     holding.quantity(),

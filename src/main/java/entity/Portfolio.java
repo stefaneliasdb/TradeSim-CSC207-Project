@@ -49,7 +49,7 @@ public class Portfolio {
         Instant firstPurchasedAt = boughtAt;
         if (existing != null) {
             existingQuantity = existing.quantity();
-            totalPurchaseCost = existing.totalPurchaseCost().add(addedCost);
+            totalPurchaseCost = existing.costBasis().add(addedCost);
             firstPurchasedAt = existing.firstPurchasedAt();
         }
         int updatedQuantity = existingQuantity + quantity;
@@ -76,7 +76,7 @@ public class Portfolio {
             return;
         }
 
-        BigDecimal totalPurchaseCost = existing.totalPurchaseCost();
+        BigDecimal totalPurchaseCost = existing.costBasis();
         BigDecimal remainingQuantityValue =
                 BigDecimal.valueOf(remainingQuantity);
         BigDecimal existingQuantityValue =
