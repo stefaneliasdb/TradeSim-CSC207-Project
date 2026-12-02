@@ -10,5 +10,6 @@ public class PortfolioSummaryController {
     }
 
     public void getSummary(String userID) {
+        input.execute(new use_case.portfolio_summary.PortfolioSummaryInputData(userID));
     }
 }
