@@ -90,6 +90,18 @@ public class PortfolioSummaryView extends JPanel implements ActionListener, Prop
 
     @Override
     public void actionPerformed(ActionEvent evt) {
+        refresh();
+    }
+
+    /** Reloads the summary, for example after a trade. Ignored while a reload is already running. */
+    public void refresh() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::refresh);
+            return;
+        }
+        if (!refreshButton.isEnabled()) {
+            return;
+        }
         refreshButton.setEnabled(false);
         new SwingWorker<Void, Void>() {
             @Override

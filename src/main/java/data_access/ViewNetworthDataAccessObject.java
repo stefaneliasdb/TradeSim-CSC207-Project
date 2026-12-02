@@ -11,7 +11,16 @@ import java.util.Map;
 
 public class ViewNetworthDataAccessObject implements ViewNetworthDataAccessInterface {
 
-    private final String url = NetworthDataConfig.getUrl();
+    private final String url;
+
+    public ViewNetworthDataAccessObject() {
+        this(NetworthDataConfig.getUrl());
+    }
+
+    /** Uses a different database, for example a temporary one in tests. */
+    public ViewNetworthDataAccessObject(String url) {
+        this.url = url;
+    }
 
     @Override
     public Map<LocalTime, BigDecimal> getHistory(String userId) {

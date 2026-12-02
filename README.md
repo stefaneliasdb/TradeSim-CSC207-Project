@@ -58,7 +58,15 @@ The API retrieves real-time stock market data, such as share prices, which the T
 ### Sequence Diagrams
 ---
 ## How to Run
-[Instructions for running the program.]
+1. Put your Twelve Data key in a `.env` file in the project folder: `TWELVE_DATA_API_KEY=your-key`
+2. Run `app.Main`, with the run configuration's working directory set to the project folder (so `.env` is found).
+   To use fixed offline prices instead, add the program argument `--demo`.
+3. Create an account (it starts with USD 10,000 of simulated cash) or log in.
+4. **Trade**: pick a stock to see its chart, then buy or sell whole shares.
+   **Portfolio**: your holdings, market value and gain or loss.
+   **Net Worth**: cash plus holdings, saved every minute while you are signed in.
+
+Saved data (accounts, trades, net worth history) is kept in the `.tradesim` folder in your home directory.
 ---
 ## Notes
 [Any additional project information]

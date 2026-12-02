@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /** Explicit offline fixtures for the Order demo; these are never advertised as live quotes. */
-final class DemoOrderMarketData implements ViewStockListDataAccessInterface, ViewStockChartDataAccessInterface {
+public final class DemoOrderMarketData implements ViewStockListDataAccessInterface, ViewStockChartDataAccessInterface {
     private final Map<String, Stock> stocks = Map.of(
             "AAPL", new Stock("AAPL", "Apple", "USD", new BigDecimal("190.25")),
             "MSFT", new Stock("MSFT", "Microsoft", "USD", new BigDecimal("420.50")),

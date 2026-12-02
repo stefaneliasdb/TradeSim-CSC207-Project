@@ -17,6 +17,8 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
     private final JLabel networthLabel = new JLabel();
     private final JButton viewNetworthButton = new JButton("View Net Worth History");
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
+    private final JLabel statusLabel = new JLabel(" ");
+    private final UserHomeViewModel userHomeViewModel;
     private ViewNetworthController viewNetworthController;
 
     public UserHomeView(UserHomeViewModel userHomeViewModel) {
@@ -24,6 +26,7 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         setPreferredSize(new Dimension(700, 450));
         setBackground(Color.WHITE);
 
+        this.userHomeViewModel = userHomeViewModel;
         userHomeViewModel.addListener(this);
 
         JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -46,6 +49,11 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         networthBox.add(captionLabel);
         networthBox.add(Box.createVerticalStrut(8));
         networthBox.add(networthLabel);
+        statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        statusLabel.setForeground(new Color(150, 30, 30));
+        statusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        networthBox.add(Box.createVerticalStrut(6));
+        networthBox.add(statusLabel);
 
         JPanel middlePanel = new JPanel(new GridBagLayout()); // GridBagLayout centers its child
         middlePanel.setBackground(Color.WHITE);
@@ -59,9 +67,10 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         viewNetworthButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evt) {
-                viewNetworthController.execute("Fake UserId");
-                // get the actual one once Log-in is done
-                // TODO: do screen switch here to ViewNetworthView instead of this
+                String userId = userHomeViewModel.getUserId();
+                if (viewNetworthController != null && userId != null) {
+                    viewNetworthController.execute(userId);
+                }
             }
         });
 
@@ -78,6 +87,14 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
 
     @Override
     public void notifyStateChanged() {
-
+        // The net worth timer runs in the background; Swing must be updated on its own thread.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::notifyStateChanged);
+            return;
+        }
+        usernameLabel.setText("Signed in as " + userHomeViewModel.getUserName());
+        BigDecimal networth = userHomeViewModel.getNetworth();
+        networthLabel.setText(networth == null ? "Calculating..." : currencyFormat.format(networth));
+        statusLabel.setText(userHomeViewModel.getErrorMessage());
     }
 }

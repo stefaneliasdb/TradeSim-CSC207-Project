@@ -20,6 +20,23 @@ public class User {
         // For now this will assign "unique" userId, more on this later
     }
 
+    /**
+     * Creates a user whose ID is already known, such as one loaded from storage.
+     * The ID stays the same between runs, so saved trades and history can find the user again.
+     *
+     * @param userId the stored, stable user ID
+     * @param userName the name shown to the user
+     * @param password the stored password value (a hash when loaded from the account store)
+     */
+    public User(String userId, String userName, String password) {
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required.");
+        }
+        this.userId = userId;
+        this.userName = userName;
+        this.password = password;
+    }
+
     public String getuserId() {
         return userId;
     }
