@@ -1,15 +1,27 @@
 package data_access;
 
-import entity.Portfolio;
+import entity.User;
+import use_case.portfolio_summary.PortfolioSummaryUserDataAccessInterface;
 
-public class PortfolioDataStore {
+import java.util.HashMap;
+import java.util.Map;
+
+public class PortfolioDataStore
+        implements PortfolioSummaryUserDataAccessInterface {
+    private final Map<String, User> users = new HashMap<>();
+
     public PortfolioDataStore() {
     }
 
-    public Portfolio loadPortfolio(String userId) {
-        return null;
+    @Override
+    public User findById(String userID) {
+        return users.get(userID);
     }
 
-    public void savePortfolio(String userId, Portfolio portfolio) {
+    public void saveUser(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("User is required.");
+        }
+        users.put(user.getuserId(), user);
     }
 }
