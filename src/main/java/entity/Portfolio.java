@@ -108,10 +108,4 @@ public class Portfolio {
         }
         return total;
     }
-
-    private static void validateSymbol(String symbol) {
-        if (symbol == null || symbol.isBlank()) {
-            throw new IllegalArgumentException("Stock symbol cannot be empty.");
-        }
-    }
 }
