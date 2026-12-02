@@ -102,27 +102,10 @@ public class Portfolio {
     }
 
     public BigDecimal getTotalValue(Map<String, BigDecimal> prices) {
-        if (prices == null) {
-            throw new IllegalArgumentException("Prices are required.");
+        BigDecimal total = new BigDecimal(0);
+        for (String s : prices.keySet()) {
+            total = total.add(prices.get(s));
         }
-
-        BigDecimal totalValue = BigDecimal.ZERO;
-        for (Holding holding : holdings.values()) {
-            BigDecimal price = prices.get(holding.symbol());
-            if (price == null || price.signum() < 0) {
-                throw new IllegalArgumentException(
-                        "A non-negative price is required for "
-                                + holding.symbol() + ".");
-            }
-            totalValue = totalValue.add(
-                    price.multiply(BigDecimal.valueOf(holding.quantity())));
-        }
-        return totalValue;
-    }
-
-    private static void validateSymbol(String symbol) {
-        if (symbol == null || symbol.isBlank()) {
-            throw new IllegalArgumentException("Stock symbol is required.");
-        }
+        return total;
     }
 }
