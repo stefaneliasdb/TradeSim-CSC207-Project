@@ -1,9 +1,12 @@
 package use_case.view_networth;
 
+import entity.Holding;
 import entity.User;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -12,38 +15,61 @@ import java.util.concurrent.TimeUnit;
 public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
     private SaveNetworthDataAccessInterface saveNetworthDataAccessObject;
     private SavePortfolioDataAccessInterface savePortfolioDataAccessObject;
+    private NetworthUserDataAccessInterface networthUserDataAccessObject;
+    private NetworthStockPriceDataAccessInterface networthStockPriceDataAccessObject;
+    private SaveNetworthOutputBoundary saveNetworthPresenter;
     // timed save of networth, start timer after logged in?
 
     public SaveNetworthInteractor(SaveNetworthDataAccessInterface saveNetworthDataAccessObject,
-                                  SavePortfolioDataAccessInterface savePortfolioDataAccessObject) {
+                                  SavePortfolioDataAccessInterface savePortfolioDataAccessObject,
+                                  NetworthUserDataAccessInterface networthUserDataAccessObject,
+                                  NetworthStockPriceDataAccessInterface networthStockPriceDataAccessObject,
+                                  SaveNetworthOutputBoundary saveNetworthPresenter) {
         this.saveNetworthDataAccessObject = saveNetworthDataAccessObject;
         this.savePortfolioDataAccessObject = savePortfolioDataAccessObject;
+        this.networthUserDataAccessObject = networthUserDataAccessObject;
+        this.networthStockPriceDataAccessObject = networthStockPriceDataAccessObject;
+        this.saveNetworthPresenter = saveNetworthPresenter;
     }
 
     private BigDecimal getPortfolioWorth(User user) {
-        // Since getHoldings, getTotalValue, is not usable right now, i will create
-        // a mock dataset for demo
-        Map<String, BigDecimal> stockToPrice = Map.of(
-                "A", new BigDecimal("10.0"),
-                "B", new BigDecimal("100.0"),
-                "C", new BigDecimal("35"),
-                "D", new BigDecimal("0.3"),
-                "E", new BigDecimal("0.2")
-        );
-        // TODO change this once I can calculate real total value of portfolio
-        return user.getPortfolio().getTotalValue(stockToPrice);
+        // an empty portfolio is worth nothing
+        if (user.getPortfolio() == null || user.getPortfolio().getHoldings().isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (Holding holding : user.getPortfolio().getHoldings()) {
+            BigDecimal price = networthStockPriceDataAccessObject.findPrice(holding.symbol())
+                    .orElseThrow(() -> new RuntimeException("No price for " + holding.symbol()));
+            total = total.add(price.multiply(BigDecimal.valueOf(holding.quantity())));
+        }
+        return total;
     }
 
     private void repeatTask(int period, User currentUser) {
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
         Runnable saveTask = () -> {
-            saveNetworthDataAccessObject.saveNetworth(
-                    currentUser.getuserId(),
-                    currentUser.getUserName(),
-                    currentUser.getPassword(),
-                    LocalTime.now(),
-                    getPortfolioWorth(currentUser).add(currentUser.getUserCash())
-            );
+            try {
+                // trades change the saved portfolio and cash, so load the latest each time
+                String userName = currentUser.getUserName();
+                currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userName));
+                BigDecimal savedCash = savePortfolioDataAccessObject.getCash(userName);
+                currentUser.updateCash(savedCash.subtract(currentUser.getUserCash()));
+
+                BigDecimal networth = getPortfolioWorth(currentUser).add(currentUser.getUserCash());
+                saveNetworthDataAccessObject.saveNetworth(
+                        currentUser.getUserName(),
+                        LocalTime.now(),
+                        networth
+                );
+                saveNetworthPresenter.prepareSuccessView(
+                        new SaveNetworthOutputData(currentUser.getUserName(), networth));
+            } catch (RuntimeException e) {
+                // A scheduled task that throws is stopped without printing anything,
+                // so print the error on the console before throwing it again.
+                e.printStackTrace();
+                throw e;
+            }
         };
 
         scheduler.scheduleAtFixedRate(saveTask, 0, period, TimeUnit.MINUTES);
@@ -52,15 +78,19 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
     @Override
     public void execute(SaveNetworthInputData saveNetworthInputData) {
 
-        String userId = saveNetworthInputData.getUserId();
-        if (saveNetworthDataAccessObject.getUser(userId) != null) {
-            User currentUser = saveNetworthDataAccessObject.getUser(userId);
-            currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userId));
-            // TODO saveNetworthDAO will retrieve user's username, password, networth from SQL storage
-            // TODO but Portfolio will be acquired in runtime storage
+        String userName = saveNetworthInputData.getUserName();
+        User currentUser = networthUserDataAccessObject.get(userName);
+        if (currentUser != null) {
+            // the first time a user logs in they have no portfolio yet, so give them an empty one
+            // and their starting cash
+            if (!savePortfolioDataAccessObject.hasPortfolio(userName)) {
+                savePortfolioDataAccessObject.savePortfolio(userName, new ArrayList<>());
+                savePortfolioDataAccessObject.saveCash(userName, currentUser.getUserCash());
+            }
+            currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userName));
             repeatTask(1, currentUser);
         } else {
-            throw new RuntimeException("User does not exist. UserId:" + userId) {
+            throw new RuntimeException("User does not exist. Username:" + userName) {
                 @Override
                 public String getLocalizedMessage() {
                     return "[Database Error] " + getMessage();
@@ -69,5 +99,3 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
         }
     }
 }
-// can change later to give user a choice of viewing different time interval data
-// if on an actual server we can probably keep this always recording...

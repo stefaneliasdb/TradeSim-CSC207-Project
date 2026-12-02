@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.login.LoginInteractor;
 import use_case.signup.SignupInteractor;
+import use_case.view_networth.ViewNetworthInputBoundary;
+import use_case.view_networth.ViewNetworthInputData;
 
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -47,15 +49,15 @@ class LoginFlowTest {
     private LoginView loginView;
     private SignupView signupView;
     private UserHomeView userHomeView;
-    private List<String> savedNetworthUserIds;
-    private List<String> viewedNetworthUserIds;
+    private List<String> savedNetworthUsernames;
+    private List<String> viewedNetworthUsernames;
 
     @BeforeEach
     void buildViews() throws Exception {
         onEdt(() -> {
             userRepository = new InMemoryUserDataAccessObject();
-            savedNetworthUserIds = new ArrayList<>();
-            viewedNetworthUserIds = new ArrayList<>();
+            savedNetworthUsernames = new ArrayList<>();
+            viewedNetworthUsernames = new ArrayList<>();
             final UserFactory userFactory = new UserFactory();
 
             viewManagerModel = new ViewManagerModel();
@@ -74,9 +76,21 @@ class LoginFlowTest {
                     userRepository,
                     new LoginPresenter(viewManagerModel, loginViewModel))));
             loginView.setSaveNetworthController(new SaveNetworthController(
-                    inputData -> savedNetworthUserIds.add(inputData.getUserId())));
-            userHomeView.setController(new ViewNetworthController(
-                    inputData -> viewedNetworthUserIds.add(inputData.getUserId())));
+                    inputData -> savedNetworthUsernames.add(inputData.getUserName())));
+            userHomeView.setController(new ViewNetworthController(new ViewNetworthInputBoundary() {
+                @Override
+                public void execute(ViewNetworthInputData inputData) {
+                    viewedNetworthUsernames.add(inputData.getUserName());
+                }
+
+                @Override
+                public void switchToUserHomeView() {
+                }
+
+                @Override
+                public void switchToStockView() {
+                }
+            }));
 
             viewManagerModel.setState(LoginViewModel.VIEW_NAME);
             viewManagerModel.notifyViewChanged();
@@ -84,10 +98,20 @@ class LoginFlowTest {
     }
 
     @Test
+    void registerButtonOpensTheSignupView() throws Exception {
+        onEdt(() -> {
+            assertEquals("Register", buttonText(loginView, "toSignup"));
+
+            click(loginView, "toSignup");
+
+            assertEquals(SignupViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
+        });
+    }
+
+    @Test
     void signingUpSavesTheUserAndReturnsToTheLoginView() throws Exception {
         onEdt(() -> {
             click(loginView, "toSignup");
-            assertEquals(SignupViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
 
             signUp("Paul", "password", "password");
 
@@ -100,8 +124,8 @@ class LoginFlowTest {
             assertEquals("", text(signupView, "signupPassword"));
             assertEquals("", text(signupView, "signupRepeatPassword"));
             // signing up does not log the user in
-            assertNull(loginViewModel.getState().getLoggedInUserId());
-            assertTrue(savedNetworthUserIds.isEmpty());
+            assertNull(loginViewModel.getState().getLoggedInUsername());
+            assertTrue(savedNetworthUsernames.isEmpty());
         });
     }
 
@@ -109,32 +133,29 @@ class LoginFlowTest {
     void loggingInGoesToUserHomeAndStartsSavingNetworthForThatUser() throws Exception {
         onEdt(() -> {
             signUp("Paul", "password", "password");
-            final String paulId = userRepository.get("Paul").getuserId();
-            assertNotNull(paulId);
 
             logIn("Paul", "password");
 
             assertEquals(UserHomeViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
-            assertEquals(paulId, loginViewModel.getState().getLoggedInUserId());
             assertEquals("Paul", loginViewModel.getState().getLoggedInUsername());
             // the login view started the save net worth use case, once, for Paul
-            assertEquals(List.of(paulId), savedNetworthUserIds);
+            assertEquals(List.of("Paul"), savedNetworthUsernames);
             // the password does not stay in the login form
             assertEquals("", text(loginView, "loginPassword"));
         });
     }
 
     @Test
-    void viewNetworthButtonUsesTheLoggedInUsersId() throws Exception {
+    void viewNetworthButtonUsesTheLoggedInUsername() throws Exception {
         onEdt(() -> {
             signUp("Paul", "password", "password");
             signUp("Jonathan", "abc", "abc");
-            final String jonathanId = userRepository.get("Jonathan").getuserId();
 
             logIn("Jonathan", "abc");
             buttonWithText(userHomeView, "View Net Worth History").doClick();
 
-            assertEquals(List.of(jonathanId), viewedNetworthUserIds);
+            assertEquals(List.of("Jonathan"), savedNetworthUsernames);
+            assertEquals(List.of("Jonathan"), viewedNetworthUsernames);
         });
     }
 
@@ -147,15 +168,15 @@ class LoginFlowTest {
 
             assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
             assertEquals("Incorrect password for \"Paul\".", text(loginView, "loginError"));
-            assertNull(loginViewModel.getState().getLoggedInUserId());
-            assertTrue(savedNetworthUserIds.isEmpty());
+            assertNull(loginViewModel.getState().getLoggedInUsername());
+            assertTrue(savedNetworthUsernames.isEmpty());
 
             // trying again with the right password works and clears the error
             logIn("Paul", "password");
 
             assertEquals(UserHomeViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
             assertEquals(" ", text(loginView, "loginError"));
-            assertEquals(1, savedNetworthUserIds.size());
+            assertEquals(1, savedNetworthUsernames.size());
         });
     }
 
@@ -166,7 +187,7 @@ class LoginFlowTest {
 
             assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
             assertEquals("Nobody: Account does not exist.", text(loginView, "loginError"));
-            assertTrue(savedNetworthUserIds.isEmpty());
+            assertTrue(savedNetworthUsernames.isEmpty());
         });
     }
 
@@ -188,11 +209,20 @@ class LoginFlowTest {
             // the same username cannot be taken twice
             click(loginView, "toSignup");
             signUp("Paul", "other", "other");
-            assertEquals("User already exists.", text(signupView, "signupError"));
+            assertEquals("Username is already taken.", text(signupView, "signupError"));
+            assertEquals(SignupViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
             assertEquals("password", userRepository.get("Paul").getPassword());
 
+            // leaving the signup view clears its error message
             click(signupView, "toLogin");
             assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
+            assertEquals(" ", text(signupView, "signupError"));
+
+            // and leaving the login view clears the login error message
+            logIn("Paul", "wrong");
+            assertEquals("Incorrect password for \"Paul\".", text(loginView, "loginError"));
+            click(loginView, "toSignup");
+            assertEquals(" ", text(loginView, "loginError"));
         });
     }
 
@@ -207,6 +237,10 @@ class LoginFlowTest {
         type(loginView, "loginUsername", username);
         type(loginView, "loginPassword", password);
         click(loginView, "logIn");
+    }
+
+    private static String buttonText(Container view, String name) {
+        return ((AbstractButton) named(view, name)).getText();
     }
 
     private static void type(Container view, String name, String value) {

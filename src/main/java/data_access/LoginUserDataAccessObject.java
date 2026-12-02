@@ -4,6 +4,7 @@ import entity.User;
 import entity.UserFactory;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
+import use_case.view_networth.NetworthUserDataAccessInterface;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -14,10 +15,12 @@ import java.sql.Statement;
 
 /**
  * DAO for user accounts implemented using a SQLite database to persist the data.
- * The accounts live in their own database file, separate from the net worth data.
+ * Accounts are identified by their username, and live in their own database file,
+ * separate from the net worth data.
  */
-public class SqliteUserDataAccessObject implements SignupUserDataAccessInterface,
-                                                   LoginUserDataAccessInterface {
+public class LoginUserDataAccessObject implements SignupUserDataAccessInterface,
+                                                  LoginUserDataAccessInterface,
+                                                  NetworthUserDataAccessInterface {
 
     private final String url;
     private final UserFactory userFactory;
@@ -28,13 +31,12 @@ public class SqliteUserDataAccessObject implements SignupUserDataAccessInterface
      * @param userFactory factory for creating user objects
      * @throws RuntimeException if there is an SQLException when accessing the database
      */
-    public SqliteUserDataAccessObject(String url, UserFactory userFactory) {
+    public LoginUserDataAccessObject(String url, UserFactory userFactory) {
         this.url = url;
         this.userFactory = userFactory;
 
         final String sql = "CREATE TABLE IF NOT EXISTS accounts ("
-                + "userId TEXT PRIMARY KEY,"
-                + "userName TEXT NOT NULL UNIQUE,"
+                + "userName TEXT PRIMARY KEY,"
                 + "password TEXT NOT NULL)";
         try (Connection conn = DriverManager.getConnection(url);
              Statement stmt = conn.createStatement()) {
@@ -47,12 +49,11 @@ public class SqliteUserDataAccessObject implements SignupUserDataAccessInterface
 
     @Override
     public void save(User user) {
-        final String sql = "INSERT INTO accounts (userId, userName, password) VALUES (?, ?, ?)";
+        final String sql = "INSERT INTO accounts (userName, password) VALUES (?, ?)";
         try (Connection conn = DriverManager.getConnection(url);
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, user.getuserId());
-            pstmt.setString(2, user.getUserName());
-            pstmt.setString(3, user.getPassword());
+            pstmt.setString(1, user.getUserName());
+            pstmt.setString(2, user.getPassword());
             pstmt.executeUpdate();
         }
         catch (SQLException ex) {
@@ -62,16 +63,13 @@ public class SqliteUserDataAccessObject implements SignupUserDataAccessInterface
 
     @Override
     public User get(String username) {
-        final String sql = "SELECT userId, userName, password FROM accounts WHERE userName = ?";
+        final String sql = "SELECT userName, password FROM accounts WHERE userName = ?";
         try (Connection conn = DriverManager.getConnection(url);
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, username);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    return userFactory.create(
-                            rs.getString("userId"),
-                            rs.getString("userName"),
-                            rs.getString("password"));
+                    return userFactory.create(rs.getString("userName"), rs.getString("password"));
                 }
             }
         }

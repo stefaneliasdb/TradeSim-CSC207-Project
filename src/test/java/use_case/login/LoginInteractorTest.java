@@ -1,11 +1,11 @@
 package use_case.login;
 
 import data_access.InMemoryUserDataAccessObject;
-import entity.User;
 import entity.UserFactory;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,8 +19,7 @@ class LoginInteractorTest {
         final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
 
         // For the success test, we need to add Paul to the data access repository before we log in.
-        final User user = new UserFactory().create("Paul", "password");
-        userRepository.save(user);
+        userRepository.save(new UserFactory().create("Paul", "password"));
 
         final AtomicBoolean succeeded = new AtomicBoolean();
 
@@ -29,7 +28,6 @@ class LoginInteractorTest {
             @Override
             public void prepareSuccessView(LoginOutputData outputData) {
                 assertEquals("Paul", outputData.getUsername());
-                assertEquals(user.getuserId(), outputData.getUserId());
                 succeeded.set(true);
             }
 
@@ -52,69 +50,25 @@ class LoginInteractorTest {
 
     @Test
     void failurePasswordMismatchTest() {
-        final LoginInputData inputData = new LoginInputData("Paul", "wrong");
         final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
 
         // Paul exists, but with a different password than the one in the input data.
         userRepository.save(new UserFactory().create("Paul", "password"));
 
-        final AtomicBoolean failed = new AtomicBoolean();
-
-        final LoginOutputBoundary failurePresenter = new LoginOutputBoundary() {
-            @Override
-            public void prepareSuccessView(LoginOutputData outputData) {
-                fail("Use case success is unexpected.");
-            }
-
-            @Override
-            public void prepareFailView(String error) {
-                assertEquals("Incorrect password for \"Paul\".", error);
-                failed.set(true);
-            }
-
-            @Override
-            public void switchToSignupView() {
-                fail("Switching to the signup view is unexpected.");
-            }
-        };
-
-        final LoginInputBoundary interactor = new LoginInteractor(userRepository, failurePresenter);
-        interactor.execute(inputData);
-
-        assertTrue(failed.get());
+        assertEquals("Incorrect password for \"Paul\".",
+                failureMessage(new LoginInputData("Paul", "wrong"), userRepository));
     }
 
     @Test
     void failureUserDoesNotExistTest() {
-        final LoginInputData inputData = new LoginInputData("Paul", "password");
-
-        // Paul is not in the repository, so the login should fail.
         final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
+        userRepository.save(new UserFactory().create("Paul", "password"));
 
-        final AtomicBoolean failed = new AtomicBoolean();
-
-        final LoginOutputBoundary failurePresenter = new LoginOutputBoundary() {
-            @Override
-            public void prepareSuccessView(LoginOutputData outputData) {
-                fail("Use case success is unexpected.");
-            }
-
-            @Override
-            public void prepareFailView(String error) {
-                assertEquals("Paul: Account does not exist.", error);
-                failed.set(true);
-            }
-
-            @Override
-            public void switchToSignupView() {
-                fail("Switching to the signup view is unexpected.");
-            }
-        };
-
-        final LoginInputBoundary interactor = new LoginInteractor(userRepository, failurePresenter);
-        interactor.execute(inputData);
-
-        assertTrue(failed.get());
+        assertEquals("Nobody: Account does not exist.",
+                failureMessage(new LoginInputData("Nobody", "password"), userRepository));
+        // usernames are case sensitive
+        assertEquals("paul: Account does not exist.",
+                failureMessage(new LoginInputData("paul", "password"), userRepository));
     }
 
     @Test
@@ -143,5 +97,34 @@ class LoginInteractorTest {
         interactor.switchToSignupView();
 
         assertTrue(switched.get());
+    }
+
+    /**
+     * Runs the login use case, expecting it to fail.
+     * @return the error message that was given to the presenter
+     */
+    private String failureMessage(LoginInputData inputData,
+                                  InMemoryUserDataAccessObject userRepository) {
+        final AtomicReference<String> message = new AtomicReference<>();
+
+        final LoginOutputBoundary failurePresenter = new LoginOutputBoundary() {
+            @Override
+            public void prepareSuccessView(LoginOutputData outputData) {
+                fail("Use case success is unexpected.");
+            }
+
+            @Override
+            public void prepareFailView(String error) {
+                message.set(error);
+            }
+
+            @Override
+            public void switchToSignupView() {
+                fail("Switching to the signup view is unexpected.");
+            }
+        };
+
+        new LoginInteractor(userRepository, failurePresenter).execute(inputData);
+        return message.get();
     }
 }

@@ -31,15 +31,14 @@ public class SignupInteractor implements SignupInputBoundary {
             userPresenter.prepareFailView("Passwords don't match.");
         }
         else if (userDataAccessObject.existsByName(signupInputData.getUsername())) {
-            userPresenter.prepareFailView("User already exists.");
+            userPresenter.prepareFailView("Username is already taken.");
         }
         else {
             final User user = userFactory.create(signupInputData.getUsername(),
                                                  signupInputData.getPassword());
             userDataAccessObject.save(user);
 
-            final SignupOutputData signupOutputData = new SignupOutputData(user.getUserName());
-            userPresenter.prepareSuccessView(signupOutputData);
+            userPresenter.prepareSuccessView(new SignupOutputData(user.getUserName()));
         }
     }
 

@@ -10,11 +10,10 @@ public class SaveNetworthController {
         this.saveNetworthInteractor = saveNetworthInputBoundary;
     }
 
-    // TODO execute will be triggered by logging in (not done)
-    public void execute(String userId) {
-        // TODO userId is gonna be an attribute in viewmodel after log-in is done
+    // triggered by the login view once a login completes
+    public void execute(String userName) {
         saveNetworthInteractor.execute(
-                new SaveNetworthInputData(userId)
+                new SaveNetworthInputData(userName)
         );
     }
 }

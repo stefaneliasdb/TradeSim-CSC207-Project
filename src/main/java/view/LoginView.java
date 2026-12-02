@@ -169,12 +169,12 @@ public class LoginView extends JPanel implements LoginViewModelListener {
     }
 
     /**
-     * The login is complete: start saving the net worth of the user who just logged in.
+     * The login is complete: start saving the net worth of the user who just logged in, by their username.
      */
     @Override
     public void loginSucceeded() {
         if (saveNetworthController != null) {
-            saveNetworthController.execute(loginViewModel.getState().getLoggedInUserId());
+            saveNetworthController.execute(loginViewModel.getState().getLoggedInUsername());
         }
     }
 
