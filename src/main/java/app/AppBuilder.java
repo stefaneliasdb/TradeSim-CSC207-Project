@@ -1,0 +1,166 @@
+package app;
+
+import data_access.SaveNetworthDataAccessObject;
+import data_access.SavePortfolioDataAccessObject;
+import data_access.SqliteUserDataAccessObject;
+import data_access.ViewNetworthDataAccessObject;
+import entity.UserFactory;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.ViewNetworth.SaveNetworthController;
+import interface_adapter.ViewNetworth.UserHomeViewModel;
+import interface_adapter.ViewNetworth.ViewNetworthController;
+import interface_adapter.ViewNetworth.ViewNetworthPresenter;
+import interface_adapter.ViewNetworth.ViewNetworthViewModel;
+import interface_adapter.login.LoginController;
+import interface_adapter.login.LoginPresenter;
+import interface_adapter.login.LoginViewModel;
+import interface_adapter.signup.SignupController;
+import interface_adapter.signup.SignupPresenter;
+import interface_adapter.signup.SignupViewModel;
+import use_case.login.LoginInputBoundary;
+import use_case.login.LoginInteractor;
+import use_case.login.LoginOutputBoundary;
+import use_case.signup.SignupInputBoundary;
+import use_case.signup.SignupInteractor;
+import use_case.signup.SignupOutputBoundary;
+import use_case.view_networth.SaveNetworthInputBoundary;
+import use_case.view_networth.SaveNetworthInteractor;
+import use_case.view_networth.ViewNetworthInputBoundary;
+import use_case.view_networth.ViewNetworthInteractor;
+import use_case.view_networth.ViewNetworthOutputBoundary;
+import view.LoginView;
+import view.SignupView;
+import view.UserHomeView;
+import view.ViewManager;
+import view.ViewNetworthView;
+
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.WindowConstants;
+import java.awt.CardLayout;
+
+/**
+ * Builds the application: creates the views and connects each use case to them.
+ * The views must be added before the use cases that use them.
+ */
+public class AppBuilder {
+    // The user accounts are kept in their own database, separate from the net worth data.
+    private static final String USER_DATABASE_URL = "jdbc:sqlite:accounts.db";
+    private static final String VIEW_NETWORTH_VIEW_NAME = "view networth";
+
+    private final JPanel cardPanel = new JPanel();
+    private final CardLayout cardLayout = new CardLayout();
+    private final UserFactory userFactory = new UserFactory();
+    private final ViewManagerModel viewManagerModel = new ViewManagerModel();
+    private final ViewManager viewManager = new ViewManager(cardPanel, cardLayout, viewManagerModel);
+
+    // DAO version using a local SQLite database
+    private final SqliteUserDataAccessObject userDataAccessObject =
+            new SqliteUserDataAccessObject(USER_DATABASE_URL, userFactory);
+
+    private LoginViewModel loginViewModel;
+    private LoginView loginView;
+    private SignupViewModel signupViewModel;
+    private SignupView signupView;
+    private UserHomeViewModel userHomeViewModel;
+    private UserHomeView userHomeView;
+    private ViewNetworthViewModel viewNetworthViewModel;
+    private ViewNetworthView viewNetworthView;
+
+    public AppBuilder() {
+        cardPanel.setLayout(cardLayout);
+    }
+
+    public AppBuilder addLoginView() {
+        loginViewModel = new LoginViewModel();
+        loginView = new LoginView(loginViewModel);
+        cardPanel.add(loginView, LoginViewModel.VIEW_NAME);
+        return this;
+    }
+
+    public AppBuilder addSignupView() {
+        signupViewModel = new SignupViewModel();
+        signupView = new SignupView(signupViewModel);
+        cardPanel.add(signupView, SignupViewModel.VIEW_NAME);
+        return this;
+    }
+
+    public AppBuilder addUserHomeView() {
+        userHomeViewModel = new UserHomeViewModel();
+        userHomeView = new UserHomeView(userHomeViewModel, loginViewModel);
+        cardPanel.add(userHomeView, UserHomeViewModel.VIEW_NAME);
+        return this;
+    }
+
+    public AppBuilder addViewNetworthView() {
+        viewNetworthViewModel = new ViewNetworthViewModel();
+        viewNetworthView = new ViewNetworthView(viewNetworthViewModel);
+        cardPanel.add(viewNetworthView, VIEW_NETWORTH_VIEW_NAME);
+        return this;
+    }
+
+    public AppBuilder addSignupUseCase() {
+        final SignupOutputBoundary signupOutputBoundary = new SignupPresenter(viewManagerModel,
+                signupViewModel, loginViewModel);
+        final SignupInputBoundary userSignupInteractor = new SignupInteractor(
+                userDataAccessObject, signupOutputBoundary, userFactory);
+
+        final SignupController controller = new SignupController(userSignupInteractor);
+        signupView.setSignupController(controller);
+        return this;
+    }
+
+    public AppBuilder addLoginUseCase() {
+        final LoginOutputBoundary loginOutputBoundary = new LoginPresenter(viewManagerModel,
+                loginViewModel);
+        final LoginInputBoundary loginInteractor = new LoginInteractor(
+                userDataAccessObject, loginOutputBoundary);
+
+        final LoginController loginController = new LoginController(loginInteractor);
+        loginView.setLoginController(loginController);
+        return this;
+    }
+
+    /**
+     * Adds the Save Net Worth Use Case, which the login view starts when a login completes.
+     * @return this builder
+     */
+    public AppBuilder addSaveNetworthUseCase() {
+        final SaveNetworthInputBoundary saveNetworthInteractor = new SaveNetworthInteractor(
+                new SaveNetworthDataAccessObject(), new SavePortfolioDataAccessObject());
+
+        final SaveNetworthController saveNetworthController =
+                new SaveNetworthController(saveNetworthInteractor);
+        loginView.setSaveNetworthController(saveNetworthController);
+        return this;
+    }
+
+    /**
+     * Adds the View Net Worth Use Case, which the button on the user home view starts.
+     * @return this builder
+     */
+    public AppBuilder addViewNetworthUseCase() {
+        final ViewNetworthOutputBoundary viewNetworthOutputBoundary =
+                new ViewNetworthPresenter(viewNetworthViewModel);
+        final ViewNetworthInputBoundary viewNetworthInteractor = new ViewNetworthInteractor(
+                viewNetworthOutputBoundary, new ViewNetworthDataAccessObject());
+
+        final ViewNetworthController viewNetworthController =
+                new ViewNetworthController(viewNetworthInteractor);
+        userHomeView.setController(viewNetworthController);
+        return this;
+    }
+
+    public JFrame build() {
+        final JFrame application = new JFrame("TradeSim");
+        application.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+
+        application.add(cardPanel);
+
+        // the application starts on the login screen
+        viewManagerModel.setState(LoginViewModel.VIEW_NAME);
+        viewManagerModel.notifyViewChanged();
+
+        return application;
+    }
+}
