@@ -1,13 +1,13 @@
 package use_case.view_networth;
 
 public class SaveNetworthInputData {
-    private String userName;
+    private String userId;
 
-    public SaveNetworthInputData(String userName) {
-        this.userName = userName;
+    public SaveNetworthInputData(String userId) {
+        this.userId = userId;
     }
 
-    public String getUserName() {
-        return userName;
+    public String getUserId() {
+        return userId;
     }
 }

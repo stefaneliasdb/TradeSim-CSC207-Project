@@ -1,24 +1,33 @@
 package view;
 
+import interface_adapter.portfolio_summary.PortfolioSummaryController;
 import interface_adapter.portfolio_summary.PortfolioSummaryViewModel;
 import interface_adapter.portfolio_summary.PortfolioSummaryViewModel.HoldingRow;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.concurrent.ExecutionException;
 
-public class PortfolioSummaryView extends JPanel implements PropertyChangeListener {
+public class PortfolioSummaryView extends JPanel implements ActionListener, PropertyChangeListener {
+    private final PortfolioSummaryController controller;
     private final PortfolioSummaryViewModel viewModel;
+    private final String userID;
+    private final JButton refreshButton = new JButton("Refresh");
     private final JPanel rowsPanel = new JPanel();
     private final JLabel messageLabel = new JLabel();
 
@@ -27,8 +36,12 @@ public class PortfolioSummaryView extends JPanel implements PropertyChangeListen
     private static final Color POSITIVE_COLOR = new Color(20, 125, 75);
     private static final Color NEGATIVE_COLOR = new Color(185, 55, 55);
 
-    public PortfolioSummaryView(PortfolioSummaryViewModel viewModel) {
+    public PortfolioSummaryView(PortfolioSummaryController controller,
+                                PortfolioSummaryViewModel viewModel,
+                                String userID) {
+        this.controller = controller;
         this.viewModel = viewModel;
+        this.userID = userID;
 
         setLayout(new BorderLayout());
         setBackground(PAGE_COLOR);
@@ -49,6 +62,9 @@ public class PortfolioSummaryView extends JPanel implements PropertyChangeListen
         titlePanel.add(title);
         titlePanel.add(subtitle);
         header.add(titlePanel, BorderLayout.CENTER);
+
+        refreshButton.setFocusPainted(false);
+        header.add(refreshButton, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         rowsPanel.setBackground(PAGE_COLOR);
@@ -65,10 +81,39 @@ public class PortfolioSummaryView extends JPanel implements PropertyChangeListen
         footer.setBorder(BorderFactory.createEmptyBorder(8, 20, 12, 20));
         messageLabel.setForeground(new Color(85, 95, 108));
         footer.add(messageLabel, BorderLayout.CENTER);
+        refreshButton.addActionListener(this);
         add(footer, BorderLayout.SOUTH);
 
         viewModel.addPropertyChangeListener(this);
         renderSummary();
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent evt) {
+        refreshButton.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                controller.getSummary(userID);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                refreshButton.setEnabled(true);
+                try {
+                    get();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    messageLabel.setText("Portfolio refresh was interrupted.");
+                } catch (ExecutionException exception) {
+                    Throwable cause = exception.getCause();
+                    messageLabel.setText(
+                            "Unable to load the portfolio: "
+                                    + cause.getMessage());
+                }
+            }
+        }.execute();
     }
 
     @Override

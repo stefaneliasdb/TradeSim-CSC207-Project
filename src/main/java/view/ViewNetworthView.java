@@ -1,6 +1,5 @@
 package view;
 
-import interface_adapter.ViewNetworth.ViewNetworthController;
 import interface_adapter.ViewNetworth.ViewNetworthViewModel;
 import interface_adapter.ViewNetworth.ViewNetworthViewModelListener;
 
@@ -20,25 +19,11 @@ import java.util.TreeMap;
 public class ViewNetworthView extends JPanel implements ViewNetworthViewModelListener {
         private Map<LocalTime, BigDecimal> networthHistory;
         private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
-        private final JButton backButton = new JButton("Back");
-        private ViewNetworthController viewNetworthController;
 
         public ViewNetworthView(ViewNetworthViewModel viewNetworthViewModel) {
             setPreferredSize(new Dimension(700, 450));
             setBackground(Color.WHITE);
             viewNetworthViewModel.addListener(this);
-
-            // Back button in the top-left corner, above the graph
-            setLayout(new BorderLayout());
-            JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-            topPanel.setOpaque(false);
-            topPanel.add(backButton);
-            add(topPanel, BorderLayout.NORTH);
-            backButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
-        }
-
-        public void setController(ViewNetworthController viewNetworthController) {
-            this.viewNetworthController = viewNetworthController;
         }
 
         @Override

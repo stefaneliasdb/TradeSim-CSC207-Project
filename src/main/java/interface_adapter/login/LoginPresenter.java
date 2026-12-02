@@ -25,6 +25,7 @@ public class LoginPresenter implements LoginOutputBoundary {
         // On success, clear everything typed into the login form
         // and remember who is logged in.
         final LoginState loginState = new LoginState();
+        loginState.setLoggedInUserId(response.getUserId());
         loginState.setLoggedInUsername(response.getUsername());
         this.loginViewModel.setState(loginState);
         this.loginViewModel.notifyStateChanged();
@@ -46,10 +47,6 @@ public class LoginPresenter implements LoginOutputBoundary {
 
     @Override
     public void switchToSignupView() {
-        // an old error message should not still be showing the next time the login view opens
-        loginViewModel.getState().setLoginError(null);
-        loginViewModel.notifyStateChanged();
-
         viewManagerModel.setState(SignupViewModel.VIEW_NAME);
         viewManagerModel.notifyViewChanged();
     }

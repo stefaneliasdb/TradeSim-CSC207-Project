@@ -101,6 +101,14 @@ public class Portfolio {
         orderHistory.add(order);
     }
 
+    public BigDecimal getTotalValue(Map<String, BigDecimal> prices) {
+        BigDecimal total = new BigDecimal(0);
+        for (String s : prices.keySet()) {
+            total = total.add(prices.get(s));
+        }
+        return total;
+    }
+
     private static void validateSymbol(String symbol) {
         if (symbol == null || symbol.isBlank()) {
             throw new IllegalArgumentException("Stock symbol cannot be empty.");

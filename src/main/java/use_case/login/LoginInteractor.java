@@ -28,7 +28,9 @@ public class LoginInteractor implements LoginInputBoundary {
                 loginPresenter.prepareFailView("Incorrect password for \"" + username + "\".");
             }
             else {
-                loginPresenter.prepareSuccessView(new LoginOutputData(user.getUserName()));
+                final LoginOutputData loginOutputData =
+                        new LoginOutputData(user.getuserId(), user.getUserName());
+                loginPresenter.prepareSuccessView(loginOutputData);
             }
         }
     }
