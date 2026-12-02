@@ -1,12 +1,12 @@
 package interface_adapter.ViewNetworth;
 
-import view.UserHomeView;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 public class UserHomeViewModel {
+    public static final String VIEW_NAME = "user home";
+
     private UserHomeViewState userHomeViewState = new UserHomeViewState();
     private List<UserHomeViewModelListener> Listeners = new ArrayList<>();
 

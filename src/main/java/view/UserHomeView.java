@@ -3,6 +3,7 @@ package view;
 import interface_adapter.ViewNetworth.UserHomeViewModel;
 import interface_adapter.ViewNetworth.UserHomeViewModelListener;
 import interface_adapter.ViewNetworth.ViewNetworthController;
+import interface_adapter.login.LoginViewModel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -19,7 +20,7 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
     private ViewNetworthController viewNetworthController;
 
-    public UserHomeView(UserHomeViewModel userHomeViewModel) {
+    public UserHomeView(UserHomeViewModel userHomeViewModel, LoginViewModel loginViewModel) {
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(700, 450));
         setBackground(Color.WHITE);
@@ -59,8 +60,8 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         viewNetworthButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evt) {
-                viewNetworthController.execute("Fake UserId");
-                // get the actual one once Log-in is done
+                // the userId of the user who logged in is kept in the login view model
+                viewNetworthController.execute(loginViewModel.getState().getLoggedInUserId());
                 // TODO: do screen switch here to ViewNetworthView instead of this
             }
         });
@@ -80,4 +81,4 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
     public void notifyStateChanged() {
 
     }
-}
+}

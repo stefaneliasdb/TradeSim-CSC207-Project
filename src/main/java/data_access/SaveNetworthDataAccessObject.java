@@ -15,7 +15,7 @@ public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInter
     public SaveNetworthDataAccessObject() {
         String sql = "CREATE TABLE IF NOT EXISTS userInfo (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                "userId TEXT PRIMARY KEY," +
+                "userId TEXT NOT NULL," +
                 "userName TEXT NOT NULL," +
                 "password TEXT NOT NULL," +
                 "timePeriod TEXT NOT NULL," +
