@@ -12,10 +12,12 @@ public class User {
     private static int suffixId;
 
 
-    public User(String userId, String userName, String password) {
+    public User(String userName, String password) {
         this.userName = userName;
         this.password = password;
-        this.userId = userId;
+        this.userId = userName + ( (Integer) suffixId).toString();
+        suffixId += 1;
+        // For now this will assign "unique" userId, more on this later
     }
 
     public String getuserId() {

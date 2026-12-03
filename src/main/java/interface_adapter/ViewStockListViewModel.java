@@ -7,8 +7,6 @@ import java.util.Objects;
 
 public class ViewStockListViewModel {
 
-    public static final String VIEW_NAME = "stocks";
-
     private final PropertyChangeSupport support =
             new PropertyChangeSupport(this);
 
@@ -59,4 +57,4 @@ public class ViewStockListViewModel {
             PropertyChangeListener listener) {
         support.addPropertyChangeListener(listener);
     }
-}
+}

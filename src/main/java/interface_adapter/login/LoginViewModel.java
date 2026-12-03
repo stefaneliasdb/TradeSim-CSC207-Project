@@ -15,7 +15,7 @@ public class LoginViewModel {
     public static final String PASSWORD_LABEL = "Password";
 
     public static final String LOGIN_BUTTON_LABEL = "Log in";
-    public static final String TO_SIGNUP_BUTTON_LABEL = "Register";
+    public static final String TO_SIGNUP_BUTTON_LABEL = "Sign up";
 
     private final List<LoginViewModelListener> listeners = new ArrayList<>();
 

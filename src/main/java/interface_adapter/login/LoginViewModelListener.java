@@ -8,7 +8,7 @@ public interface LoginViewModelListener {
     void stateChanged();
 
     /**
-     * A user has just logged in. The logged-in user's username is in the login state.
+     * A user has just logged in. The logged-in user's id is in the login state.
      */
     void loginSucceeded();
 

@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Map;
 
 public class ViewNetworthViewModel {
-    public static final String VIEW_NAME = "view networth";
-
     private Map<LocalTime, BigDecimal> networthHistory;
     private List<ViewNetworthViewModelListener> Listeners = new ArrayList<>();
 

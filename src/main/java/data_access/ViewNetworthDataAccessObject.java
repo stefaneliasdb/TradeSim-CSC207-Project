@@ -14,14 +14,14 @@ public class ViewNetworthDataAccessObject implements ViewNetworthDataAccessInter
     private final String url = NetworthDataConfig.getUrl();
 
     @Override
-    public Map<LocalTime, BigDecimal> getHistory(String userName) {
+    public Map<LocalTime, BigDecimal> getHistory(String userId) {
         Map<LocalTime, BigDecimal> networthHistory = new LinkedHashMap<>();
-        String sql = "SELECT timePeriod, userNetworth FROM userInfo WHERE userName = ? ORDER BY id ASC";
+        String sql = "SELECT timePeriod, userNetworth FROM userInfo WHERE userId = ? ORDER BY id ASC";
 
         try (Connection conn = DriverManager.getConnection(url);
             PreparedStatement pstmt = conn.prepareStatement(sql);) {
 
-            pstmt.setString(1, userName);
+            pstmt.setString(1, userId);
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {

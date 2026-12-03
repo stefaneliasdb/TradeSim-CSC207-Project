@@ -2,7 +2,6 @@ package view;
 
 import interface_adapter.ViewNetworth.UserHomeViewModel;
 import interface_adapter.ViewNetworth.UserHomeViewModelListener;
-import interface_adapter.ViewNetworth.UserHomeViewState;
 import interface_adapter.ViewNetworth.ViewNetworthController;
 import interface_adapter.login.LoginViewModel;
 
@@ -18,14 +17,10 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
     private final JLabel usernameLabel = new JLabel();
     private final JLabel networthLabel = new JLabel();
     private final JButton viewNetworthButton = new JButton("View Net Worth History");
-    private final JButton portfolioButton = new JButton("Portfolio");
-    private final JButton stocksButton = new JButton("Stocks");
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
-    private final UserHomeViewModel userHomeViewModel;
     private ViewNetworthController viewNetworthController;
 
     public UserHomeView(UserHomeViewModel userHomeViewModel, LoginViewModel loginViewModel) {
-        this.userHomeViewModel = userHomeViewModel;
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(700, 450));
         setBackground(Color.WHITE);
@@ -33,9 +28,9 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         userHomeViewModel.addListener(this);
 
         JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        topPanel.setBackground(Color.WHITE);
+        topPanel.setBackground(new Color(13, 71, 161));
         topPanel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
-        usernameLabel.setForeground(Color.DARK_GRAY);
+        usernameLabel.setForeground(Color.WHITE);
         usernameLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
         topPanel.add(usernameLabel);
 
@@ -65,27 +60,15 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         viewNetworthButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evt) {
-                // the username of the user who logged in is kept in the login view model
-                viewNetworthController.execute(loginViewModel.getState().getLoggedInUsername());
+                // the userId of the user who logged in is kept in the login view model
+                viewNetworthController.execute(loginViewModel.getState().getLoggedInUserId());
+                // TODO: do screen switch here to ViewNetworthView instead of this
             }
         });
 
         bottomPanel.add(viewNetworthButton);
 
-        // 4. Left panel: switch between this screen and the stock screen
-        JPanel leftPanel = new JPanel(new GridLayout(0, 1, 0, 8));
-        leftPanel.setBackground(new Color(245, 245, 245));
-        leftPanel.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
-        portfolioButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
-        stocksButton.addActionListener(evt -> viewNetworthController.switchToStockView());
-        leftPanel.add(portfolioButton);
-        leftPanel.add(stocksButton);
-        JPanel leftColumn = new JPanel(new BorderLayout());
-        leftColumn.setBackground(leftPanel.getBackground());
-        leftColumn.add(leftPanel, BorderLayout.NORTH);
-
         add(topPanel, BorderLayout.NORTH);
-        add(leftColumn, BorderLayout.WEST);
         add(middlePanel, BorderLayout.CENTER);
         add(bottomPanel, BorderLayout.SOUTH);
     }
@@ -96,12 +79,6 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
 
     @Override
     public void notifyStateChanged() {
-        // the net worth is saved on a background timer, so update the labels on the Swing thread
-        SwingUtilities.invokeLater(() -> {
-            UserHomeViewState state = userHomeViewModel.getState();
-            usernameLabel.setText(state.getUserName());
-            BigDecimal networth = state.getNetworth();
-            networthLabel.setText(networth == null ? "" : currencyFormat.format(networth));
-        });
+
     }
-}
+}

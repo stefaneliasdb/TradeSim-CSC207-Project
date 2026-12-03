@@ -9,7 +9,6 @@ import io.github.cdimascio.dotenv.Dotenv;
 import use_case.ViewStockChartDataAccessInterface;
 import use_case.ViewStockListDataAccessInterface;
 import use_case.portfolio_summary.PortfolioSummaryStockDataAccessInterface;
-import use_case.view_networth.NetworthStockPriceDataAccessInterface;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -31,8 +30,7 @@ import java.util.Optional;
 public class StockMarketDataAccessObject
         implements ViewStockListDataAccessInterface,
         ViewStockChartDataAccessInterface,
-        PortfolioSummaryStockDataAccessInterface,
-        NetworthStockPriceDataAccessInterface {
+        PortfolioSummaryStockDataAccessInterface {
 
     private static final String QUOTE_URL =
             "https://api.twelvedata.com/quote?symbol=";
@@ -241,4 +239,4 @@ public class StockMarketDataAccessObject
                     "Stock request interrupted", e);
         }
     }
-}
+}
