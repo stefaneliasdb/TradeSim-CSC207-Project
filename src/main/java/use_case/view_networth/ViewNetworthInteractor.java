@@ -24,9 +24,19 @@ public class ViewNetworthInteractor implements ViewNetworthInputBoundary {
     @Override
     public void execute(ViewNetworthInputData viewNetworthInputData) {
         Map<LocalTime, BigDecimal> networthHistory = viewNetworthDataAccessObject.getHistory(
-                viewNetworthInputData.getUserId()
+                viewNetworthInputData.getUserName()
         );
         viewNetworthPresenter.prepareNetworthView(
                 new ViewNetworthOutputData(networthHistory));
+    }
+
+    @Override
+    public void switchToUserHomeView() {
+        viewNetworthPresenter.switchToUserHomeView();
+    }
+
+    @Override
+    public void switchToStockView() {
+        viewNetworthPresenter.switchToStockView();
     }
 }

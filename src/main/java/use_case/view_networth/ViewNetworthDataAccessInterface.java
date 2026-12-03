@@ -6,5 +6,5 @@ import java.util.Map;
 
 public interface ViewNetworthDataAccessInterface {
 
-    Map<LocalTime, BigDecimal> getHistory(String userId);
+    Map<LocalTime, BigDecimal> getHistory(String userName);
 }

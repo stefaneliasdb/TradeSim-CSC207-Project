@@ -2,11 +2,47 @@ package app;
 
 import data_access.SaveNetworthDataAccessObject;
 import data_access.SavePortfolioDataAccessObject;
-import data_access.SqliteUserDataAccessObject;
+import data_access.LoginUserDataAccessObject;
+import data_access.StockMarketDataAccessObject;
 import data_access.ViewNetworthDataAccessObject;
+import data_access.order.StockOrderQuoteGateway;
+import entity.HistoricalPrice;
+import entity.Holding;
+import entity.User;
 import entity.UserFactory;
+import interface_adapter.portfolio_summary.PortfolioSummaryController;
+import interface_adapter.portfolio_summary.PortfolioSummaryPresenter;
+import interface_adapter.portfolio_summary.PortfolioSummaryViewModel;
+import use_case.portfolio_summary.PortfolioSummaryInteractor;
+import use_case.portfolio_summary.PortfolioSummaryUserDataAccessInterface;
+import view.PortfolioSummaryView;
+import interface_adapter.ViewStockChartController;
+import interface_adapter.ViewStockChartPresenter;
+import interface_adapter.ViewStockChartViewModel;
+import interface_adapter.ViewStockListController;
+import interface_adapter.ViewStockListPresenter;
+import interface_adapter.ViewStockListViewModel;
+import interface_adapter.order.OrderActivityPresenter;
+import interface_adapter.order.OrderActivityState;
+import interface_adapter.order.OrderViewModel;
+import interface_adapter.order.buy.BuyOrderController;
+import interface_adapter.order.buy.BuyOrderPresenter;
+import interface_adapter.order.sell.SellOrderController;
+import interface_adapter.order.sell.SellOrderPresenter;
+import use_case.ViewStockChartInteractor;
+import use_case.ViewStockChartOutputBoundary;
+import use_case.ViewStockListInteractor;
+import use_case.ViewStockListOutputBoundary;
+import use_case.ViewStockListOutputData;
+import use_case.order.buy.BuyOrderInteractor;
+import use_case.order.sell.SellOrderInteractor;
+import view.OrderActivityView;
+import view.OrderView;
+import view.ViewStockChartView;
+import view.ViewStockListView;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.ViewNetworth.SaveNetworthController;
+import interface_adapter.ViewNetworth.SaveNetworthPresenter;
 import interface_adapter.ViewNetworth.UserHomeViewModel;
 import interface_adapter.ViewNetworth.ViewNetworthController;
 import interface_adapter.ViewNetworth.ViewNetworthPresenter;
@@ -34,10 +70,25 @@ import view.UserHomeView;
 import view.ViewManager;
 import view.ViewNetworthView;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * Builds the application: creates the views and connects each use case to them.
@@ -46,7 +97,6 @@ import java.awt.CardLayout;
 public class AppBuilder {
     // The user accounts are kept in their own database, separate from the net worth data.
     private static final String USER_DATABASE_URL = "jdbc:sqlite:accounts.db";
-    private static final String VIEW_NETWORTH_VIEW_NAME = "view networth";
 
     private final JPanel cardPanel = new JPanel();
     private final CardLayout cardLayout = new CardLayout();
@@ -55,8 +105,14 @@ public class AppBuilder {
     private final ViewManager viewManager = new ViewManager(cardPanel, cardLayout, viewManagerModel);
 
     // DAO version using a local SQLite database
-    private final SqliteUserDataAccessObject userDataAccessObject =
-            new SqliteUserDataAccessObject(USER_DATABASE_URL, userFactory);
+    private final LoginUserDataAccessObject userDataAccessObject =
+            new LoginUserDataAccessObject(USER_DATABASE_URL, userFactory);
+    // The user's portfolio and cash. Shared by net worth and buy/sell orders, so trades update the
+    // same portfolio that the net worth is calculated from.
+    private final SavePortfolioDataAccessObject savePortfolioDataAccessObject =
+            new SavePortfolioDataAccessObject();
+    private final StockMarketDataAccessObject stockMarketDataAccessObject =
+            new StockMarketDataAccessObject();
 
     private LoginViewModel loginViewModel;
     private LoginView loginView;
@@ -64,8 +120,11 @@ public class AppBuilder {
     private SignupView signupView;
     private UserHomeViewModel userHomeViewModel;
     private UserHomeView userHomeView;
+    // the Portfolio screen: the net worth, with the portfolio summary on the right
+    private final JPanel portfolioScreen = new JPanel(new BorderLayout());
     private ViewNetworthViewModel viewNetworthViewModel;
     private ViewNetworthView viewNetworthView;
+    private ViewNetworthController viewNetworthController;
 
     public AppBuilder() {
         cardPanel.setLayout(cardLayout);
@@ -88,14 +147,15 @@ public class AppBuilder {
     public AppBuilder addUserHomeView() {
         userHomeViewModel = new UserHomeViewModel();
         userHomeView = new UserHomeView(userHomeViewModel, loginViewModel);
-        cardPanel.add(userHomeView, UserHomeViewModel.VIEW_NAME);
+        portfolioScreen.add(userHomeView, BorderLayout.CENTER);
+        cardPanel.add(portfolioScreen, UserHomeViewModel.VIEW_NAME);
         return this;
     }
 
     public AppBuilder addViewNetworthView() {
         viewNetworthViewModel = new ViewNetworthViewModel();
         viewNetworthView = new ViewNetworthView(viewNetworthViewModel);
-        cardPanel.add(viewNetworthView, VIEW_NETWORTH_VIEW_NAME);
+        cardPanel.add(viewNetworthView, ViewNetworthViewModel.VIEW_NAME);
         return this;
     }
 
@@ -276,7 +336,9 @@ public class AppBuilder {
      */
     public AppBuilder addSaveNetworthUseCase() {
         final SaveNetworthInputBoundary saveNetworthInteractor = new SaveNetworthInteractor(
-                new SaveNetworthDataAccessObject(), new SavePortfolioDataAccessObject());
+                new SaveNetworthDataAccessObject(), savePortfolioDataAccessObject,
+                userDataAccessObject, stockMarketDataAccessObject,
+                new SaveNetworthPresenter(userHomeViewModel));
 
         final SaveNetworthController saveNetworthController =
                 new SaveNetworthController(saveNetworthInteractor);
@@ -290,14 +352,58 @@ public class AppBuilder {
      */
     public AppBuilder addViewNetworthUseCase() {
         final ViewNetworthOutputBoundary viewNetworthOutputBoundary =
-                new ViewNetworthPresenter(viewNetworthViewModel);
+                new ViewNetworthPresenter(viewNetworthViewModel, viewManagerModel);
         final ViewNetworthInputBoundary viewNetworthInteractor = new ViewNetworthInteractor(
                 viewNetworthOutputBoundary, new ViewNetworthDataAccessObject());
 
-        final ViewNetworthController viewNetworthController =
-                new ViewNetworthController(viewNetworthInteractor);
+        viewNetworthController = new ViewNetworthController(viewNetworthInteractor);
         userHomeView.setController(viewNetworthController);
+        viewNetworthView.setController(viewNetworthController);
         return this;
+    }
+
+    /**
+     * Adds the Portfolio Summary Use Case: the logged-in user's holdings and their market values,
+     * shown on the Portfolio screen next to the net worth.
+     * @return this builder
+     */
+    public AppBuilder addPortfolioSummaryUseCase() {
+        // the logged-in user, with the portfolio that their trades have built up
+        final PortfolioSummaryUserDataAccessInterface portfolioSummaryUsers = userName -> {
+            final User user = userDataAccessObject.get(userName);
+            if (user == null || !savePortfolioDataAccessObject.hasPortfolio(userName)) {
+                return null;
+            }
+            user.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userName));
+            return user;
+        };
+        final PortfolioSummaryViewModel portfolioSummaryViewModel = new PortfolioSummaryViewModel();
+        final PortfolioSummaryController portfolioSummaryController = new PortfolioSummaryController(
+                new PortfolioSummaryInteractor(portfolioSummaryUsers, stockMarketDataAccessObject,
+                        new PortfolioSummaryPresenter(portfolioSummaryViewModel)));
+
+        portfolioScreen.add(new PortfolioSummaryView(portfolioSummaryViewModel), BorderLayout.EAST);
+
+        // The summary is loaded each time the Portfolio screen is opened (including right after login),
+        // so it shows the latest trades
+        viewManagerModel.addListener(() -> {
+            final String userName = loginViewModel.getState().getLoggedInUsername();
+            if (UserHomeViewModel.VIEW_NAME.equals(viewManagerModel.getCurrentViewName()) && userName != null) {
+                loadPortfolioSummary(portfolioSummaryController, userName);
+            }
+        });
+        return this;
+    }
+
+    private void loadPortfolioSummary(PortfolioSummaryController controller, String userName) {
+        // the summary asks for live prices, so load it off the Swing thread
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                controller.getSummary(userName);
+                return null;
+            }
+        }.execute();
     }
 
     public JFrame build() {

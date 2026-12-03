@@ -51,25 +51,25 @@ class SignupInteractorTest {
     }
 
     @Test
+    void failureUsernameTakenTest() {
+        final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
+
+        // Add Paul to the repo so that when we check later the username is already taken
+        userRepository.save(new UserFactory().create("Paul", "pwd"));
+
+        assertEquals("Username is already taken.",
+                failureMessage(new SignupInputData("Paul", "password", "password"), userRepository));
+        // the existing account is left as it was
+        assertEquals("pwd", userRepository.get("Paul").getPassword());
+    }
+
+    @Test
     void failurePasswordMismatchTest() {
         final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
 
         assertEquals("Passwords don't match.",
                 failureMessage(new SignupInputData("Paul", "password", "wrong"), userRepository));
         assertFalse(userRepository.existsByName("Paul"));
-    }
-
-    @Test
-    void failureUserExistsTest() {
-        final InMemoryUserDataAccessObject userRepository = new InMemoryUserDataAccessObject();
-
-        // Add Paul to the repo so that when we check later they already exist
-        userRepository.save(new UserFactory().create("Paul", "pwd"));
-
-        assertEquals("User already exists.",
-                failureMessage(new SignupInputData("Paul", "password", "password"), userRepository));
-        // the existing account is left as it was
-        assertEquals("pwd", userRepository.get("Paul").getPassword());
     }
 
     @Test
@@ -129,11 +129,9 @@ class SignupInteractorTest {
                                   InMemoryUserDataAccessObject userRepository) {
         final AtomicReference<String> message = new AtomicReference<>();
 
-        // This creates a presenter that tests whether the test case is as we expect.
         final SignupOutputBoundary failurePresenter = new SignupOutputBoundary() {
             @Override
             public void prepareSuccessView(SignupOutputData user) {
-                // this should never be reached since the test case should fail
                 fail("Use case success is unexpected.");
             }
 
@@ -148,10 +146,7 @@ class SignupInteractorTest {
             }
         };
 
-        final SignupInputBoundary interactor =
-                new SignupInteractor(userRepository, failurePresenter, new UserFactory());
-        interactor.execute(inputData);
-
+        new SignupInteractor(userRepository, failurePresenter, new UserFactory()).execute(inputData);
         return message.get();
     }
 }

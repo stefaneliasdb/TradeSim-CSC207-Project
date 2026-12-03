@@ -11,7 +11,12 @@ public class UserHomeViewModel {
     private List<UserHomeViewModelListener> Listeners = new ArrayList<>();
 
     public void setState(String userName, BigDecimal networth) {
+        userHomeViewState.setUserName(userName);
+        userHomeViewState.setNetworth(networth);
+    }
 
+    public UserHomeViewState getState() {
+        return userHomeViewState;
     }
 
     public void fireStateChanged() {
