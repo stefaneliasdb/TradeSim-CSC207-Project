@@ -37,7 +37,7 @@ Represents a registered user. Stores userID, password, username, and amount of c
 ### Stock
 Represents a stock in the application, storing information such as its ticker symbol, company name, and price.
 ### Portfolio
-Represents the amount of each stock you own, and its performance sinxe you aquired it.
+Represents the amount of each stock you own, and its performance since you acquired it.
 ### Order
 Represents a completed buy or sell transaction. Stores the order ID,
 user ID, stock symbol, order type, quantity, execution price, and
