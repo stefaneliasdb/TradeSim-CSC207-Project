@@ -92,12 +92,12 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
     }
 
     @Override
-    public synchronized Optional<OrderAccountSnapshot> findAccount(String userID, String symbol) {
-        if (!hasPortfolio(userID)) {
+    public synchronized Optional<OrderAccountSnapshot> findAccount(String userName, String symbol) {
+        if (!hasPortfolio(userName)) {
             return Optional.empty();
         }
-        return Optional.of(new OrderAccountSnapshot(getCash(userID),
-                getPortfolio(userID).getQuantity(symbol)));
+        return Optional.of(new OrderAccountSnapshot(getCash(userName),
+                getPortfolio(userName).getQuantity(symbol)));
     }
 
     @Override

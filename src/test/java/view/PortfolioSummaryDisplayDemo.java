@@ -25,7 +25,7 @@ public class PortfolioSummaryDisplayDemo {
 
     private static void showPortfolioSummary() {
         PortfolioDataStore users = new PortfolioDataStore();
-        User user = new User("id1", "demo", "password");
+        User user = new User("demo", "password");
         user.getPortfolio().addShares(
                 "AAPL", 5, new BigDecimal("180.00"),
                 Instant.parse("2026-01-15T12:00:00Z"));
@@ -55,7 +55,7 @@ public class PortfolioSummaryDisplayDemo {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
 
-        controller.getSummary(user.getuserId());
+        controller.getSummary(user.getUserName());
     }
 
     private static class DemoStockPrices

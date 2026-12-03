@@ -3,23 +3,16 @@ import java.math.BigDecimal;
 
 public class User {
     private static final BigDecimal DEFAULT = new BigDecimal(10000);
-    private final String userId;
     private BigDecimal userCash = DEFAULT;
     // need to implement constant such as DEFAULT
     private Portfolio portfolio;
     private String userName;
     private String password;
-    private static int suffixId;
 
 
-    public User(String userId, String userName, String password) {
+    public User(String userName, String password) {
         this.userName = userName;
         this.password = password;
-        this.userId = userId;
-    }
-
-    public String getuserId() {
-        return userId;
     }
 
     public String getUserName() {

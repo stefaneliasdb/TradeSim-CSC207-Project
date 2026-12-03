@@ -22,6 +22,6 @@ public class PortfolioDataStore
         if (user == null) {
             throw new IllegalArgumentException("User is required.");
         }
-        users.put(user.getuserId(), user);
+        users.put(user.getUserName(), user);
     }
 }

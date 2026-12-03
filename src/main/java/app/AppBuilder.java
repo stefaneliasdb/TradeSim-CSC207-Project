@@ -32,8 +32,6 @@ import interface_adapter.order.sell.SellOrderPresenter;
 import use_case.ViewStockChartInteractor;
 import use_case.ViewStockChartOutputBoundary;
 import use_case.ViewStockListInteractor;
-import use_case.ViewStockListOutputBoundary;
-import use_case.ViewStockListOutputData;
 import use_case.order.buy.BuyOrderInteractor;
 import use_case.order.sell.SellOrderInteractor;
 import view.OrderActivityView;
@@ -171,22 +169,11 @@ public class AppBuilder {
         final ViewStockChartPresenter chartPresenter = new ViewStockChartPresenter(chartViewModel);
         final ViewStockChartView chartView = new ViewStockChartView(chartViewModel);
 
-        // Stock list; the list is loaded in the background, so show the result on the Swing thread
+        // Stock list
         final ViewStockListViewModel stockListViewModel = new ViewStockListViewModel();
         final ViewStockListPresenter stockListPresenter = new ViewStockListPresenter(stockListViewModel);
-        final ViewStockListOutputBoundary stockListOutputBoundary = new ViewStockListOutputBoundary() {
-            @Override
-            public void prepareSuccessView(ViewStockListOutputData outputData) {
-                SwingUtilities.invokeLater(() -> stockListPresenter.prepareSuccessView(outputData));
-            }
-
-            @Override
-            public void prepareFailView(String errorMessage) {
-                SwingUtilities.invokeLater(() -> stockListPresenter.prepareFailView(errorMessage));
-            }
-        };
         final ViewStockListView stockListView = new ViewStockListView(new ViewStockListController(
-                new ViewStockListInteractor(stockMarketDataAccessObject, stockListOutputBoundary)),
+                new ViewStockListInteractor(stockMarketDataAccessObject, stockListPresenter)),
                 stockListViewModel);
 
         // Buy and sell orders act on the logged-in user's portfolio and cash
