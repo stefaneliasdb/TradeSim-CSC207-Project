@@ -45,7 +45,7 @@ public class PortfolioSummaryDisplayDemo {
                 new PortfolioSummaryController(interactor);
 
         PortfolioSummaryView view =
-                new PortfolioSummaryView(controller, viewModel, user.getuserId());
+                new PortfolioSummaryView(viewModel);
 
         JFrame frame = new JFrame("Portfolio Summary Demo");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -55,7 +55,7 @@ public class PortfolioSummaryDisplayDemo {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
 
-        controller.getSummary(user.getuserId());
+        controller.getSummary(user.getUserName());
     }
 
     private static class DemoStockPrices
