@@ -236,7 +236,7 @@ public class AppBuilder {
             }
         });
 
-        // Lay out the existing stock and order views, like OrderApplication does:
+        // Lay out the stock and order views:
         // stock list | chart | buy/sell form above the user's cash, holdings and orders.
         // On the left are the same Portfolio / Stocks buttons as the home screen.
         final JButton portfolioButton = new JButton("Portfolio");
