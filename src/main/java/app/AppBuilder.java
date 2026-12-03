@@ -99,6 +99,155 @@ public class AppBuilder {
         return this;
     }
 
+    /**
+     * Adds the stock screen: the stock list and chart (View Stock List / View Stock Chart Use Cases)
+     * and buy/sell (Buy Order / Sell Order Use Cases) for the logged-in user.
+     * Orders change the user's portfolio and cash in the SavePortfolioDataAccessObject.
+     * @return this builder
+     */
+    public AppBuilder addStockView() {
+        // Stock chart
+        final ViewStockChartViewModel chartViewModel = new ViewStockChartViewModel();
+        final ViewStockChartPresenter chartPresenter = new ViewStockChartPresenter(chartViewModel);
+        final ViewStockChartView chartView = new ViewStockChartView(chartViewModel);
+
+        // Stock list; the list is loaded in the background, so show the result on the Swing thread
+        final ViewStockListViewModel stockListViewModel = new ViewStockListViewModel();
+        final ViewStockListPresenter stockListPresenter = new ViewStockListPresenter(stockListViewModel);
+        final ViewStockListOutputBoundary stockListOutputBoundary = new ViewStockListOutputBoundary() {
+            @Override
+            public void prepareSuccessView(ViewStockListOutputData outputData) {
+                SwingUtilities.invokeLater(() -> stockListPresenter.prepareSuccessView(outputData));
+            }
+
+            @Override
+            public void prepareFailView(String errorMessage) {
+                SwingUtilities.invokeLater(() -> stockListPresenter.prepareFailView(errorMessage));
+            }
+        };
+        final ViewStockListView stockListView = new ViewStockListView(new ViewStockListController(
+                new ViewStockListInteractor(stockMarketDataAccessObject, stockListOutputBoundary)),
+                stockListViewModel);
+
+        // Buy and sell orders act on the logged-in user's portfolio and cash
+        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(stockMarketDataAccessObject, "USD");
+        final OrderViewModel orderViewModel = new OrderViewModel();
+        final BuyOrderController buyOrderController = new BuyOrderController(new BuyOrderInteractor(
+                quotes, savePortfolioDataAccessObject, new BuyOrderPresenter(orderViewModel), Clock.systemUTC()));
+        final SellOrderController sellOrderController = new SellOrderController(new SellOrderInteractor(
+                quotes, savePortfolioDataAccessObject, new SellOrderPresenter(orderViewModel), Clock.systemUTC()));
+
+        // The user's cash, holdings and orders, shown under the buy/sell form
+        final OrderActivityView orderActivityView = new OrderActivityView();
+        final OrderActivityPresenter orderActivityPresenter = new OrderActivityPresenter();
+        final Consumer<String> refreshAccount = userName -> new SwingWorker<OrderActivityState, Void>() {
+            @Override
+            protected OrderActivityState doInBackground() {
+                final Map<String, Integer> holdings = new HashMap<>();
+                for (Holding holding : savePortfolioDataAccessObject.getPortfolio(userName).getHoldings()) {
+                    holdings.put(holding.symbol(), holding.quantity());
+                }
+                return orderActivityPresenter.present(savePortfolioDataAccessObject.getCash(userName),
+                        holdings, savePortfolioDataAccessObject.getOrderHistory(userName));
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    orderActivityView.display(get());
+                }
+                catch (InterruptedException | ExecutionException exception) {
+                    orderActivityView.showRefreshError();
+                }
+            }
+        }.execute();
+
+        final OrderView orderView = new OrderView(buyOrderController, sellOrderController, orderViewModel,
+                () -> loginViewModel.getState().getLoggedInUsername(), refreshAccount);
+        orderView.setSymbol("AAPL");
+
+        // Picking a stock in the list shows its chart and fills in the order form
+        final AtomicLong latestChartRequest = new AtomicLong();
+        stockListViewModel.addPropertyChangeListener(event -> {
+            if ("selectedSymbol".equals(event.getPropertyName())
+                    && event.getNewValue() instanceof String symbol) {
+                orderView.setSymbol(symbol);
+                loadChart(chartPresenter, symbol, latestChartRequest);
+            }
+        });
+
+        // Lay out the stock and order views:
+        // stock list | chart | buy/sell form above the user's cash, holdings and orders.
+        // On the left are the same Portfolio / Stocks buttons as the home screen.
+        final JButton portfolioButton = new JButton("Portfolio");
+        final JButton stocksButton = new JButton("Stocks");
+        portfolioButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
+        stocksButton.addActionListener(evt -> viewNetworthController.switchToStockView());
+        final JPanel buttonPanel = new JPanel(new GridLayout(0, 1, 0, 8));
+        buttonPanel.setBackground(new Color(245, 245, 245));
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
+        buttonPanel.add(portfolioButton);
+        buttonPanel.add(stocksButton);
+        final JPanel leftPanel = new JPanel(new BorderLayout());
+        leftPanel.setBackground(buttonPanel.getBackground());
+        leftPanel.add(buttonPanel, BorderLayout.NORTH);
+
+        final JPanel orderPanel = new JPanel(new BorderLayout(8, 12));
+        orderPanel.setPreferredSize(new Dimension(420, 600));
+        orderPanel.add(orderView, BorderLayout.NORTH);
+        orderPanel.add(orderActivityView, BorderLayout.CENTER);
+
+        final JPanel marketPanel = new JPanel(new BorderLayout(8, 8));
+        marketPanel.add(stockListView, BorderLayout.WEST);
+        marketPanel.add(chartView, BorderLayout.CENTER);
+
+        final JPanel stockScreen = new JPanel(new BorderLayout(8, 8));
+        stockScreen.add(leftPanel, BorderLayout.WEST);
+        stockScreen.add(marketPanel, BorderLayout.CENTER);
+        stockScreen.add(orderPanel, BorderLayout.EAST);
+        cardPanel.add(stockScreen, ViewStockListViewModel.VIEW_NAME);
+
+        // Show the logged-in user's latest cash and holdings each time the stock screen opens
+        viewManagerModel.addListener(() -> {
+            if (ViewStockListViewModel.VIEW_NAME.equals(viewManagerModel.getCurrentViewName())) {
+                refreshAccount.accept(loginViewModel.getState().getLoggedInUsername());
+            }
+        });
+        return this;
+    }
+
+    private void loadChart(ViewStockChartPresenter chartPresenter, String symbol, AtomicLong latestRequest) {
+        // only the most recent chart request may update the chart
+        final long request = latestRequest.incrementAndGet();
+        final ViewStockChartOutputBoundary chartOutputBoundary = new ViewStockChartOutputBoundary() {
+            @Override
+            public void prepareSuccessView(String resultSymbol, List<HistoricalPrice> prices) {
+                SwingUtilities.invokeLater(() -> {
+                    if (request == latestRequest.get()) {
+                        chartPresenter.prepareSuccessView(resultSymbol, prices);
+                    }
+                });
+            }
+
+            @Override
+            public void prepareFailView(String errorMessage) {
+                SwingUtilities.invokeLater(() -> {
+                    if (request == latestRequest.get()) {
+                        chartPresenter.prepareFailView("Chart unavailable for " + symbol);
+                    }
+                });
+            }
+        };
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                new ViewStockChartController(new ViewStockChartInteractor(
+                        stockMarketDataAccessObject, chartOutputBoundary)).execute(symbol);
+                return null;
+            }
+        }.execute();
+    }
+
     public AppBuilder addSignupUseCase() {
         final SignupOutputBoundary signupOutputBoundary = new SignupPresenter(viewManagerModel,
                 signupViewModel, loginViewModel);
