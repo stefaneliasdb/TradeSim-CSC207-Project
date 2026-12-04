@@ -1,9 +1,11 @@
 package view;
 
+import interface_adapter.login.LoginViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupState;
 import interface_adapter.signup.SignupViewModel;
 import interface_adapter.signup.SignupViewModelListener;
+import interface_adapter.switch_view.SwitchViewController;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -31,6 +33,7 @@ public class SignupView extends JPanel implements SignupViewModelListener {
     private final JPasswordField repeatPasswordInputField = new JPasswordField(15);
     private final JLabel signupErrorField = new JLabel(" ");
     private SignupController signupController = null;
+    private SwitchViewController switchViewController = null;
 
     private final JButton signUp;
     private final JButton toLogin;
@@ -79,7 +82,11 @@ public class SignupView extends JPanel implements SignupViewModelListener {
                 new ActionListener() {
                     @Override
                     public void actionPerformed(ActionEvent evt) {
-                        signupController.switchToLoginView();
+                        // an old error message should not still be showing the next time this view opens
+                        signupViewModel.getState().setSignupError(null);
+                        signupViewModel.notifyStateChanged();
+
+                        switchViewController.execute(LoginViewModel.VIEW_NAME);
                     }
                 }
         );
@@ -208,5 +215,9 @@ public class SignupView extends JPanel implements SignupViewModelListener {
 
     public void setSignupController(SignupController controller) {
         this.signupController = controller;
+    }
+
+    public void setSwitchViewController(SwitchViewController controller) {
+        this.switchViewController = controller;
     }
 }

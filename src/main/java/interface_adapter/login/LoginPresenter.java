@@ -2,7 +2,6 @@ package interface_adapter.login;
 
 import interface_adapter.ViewManagerModel;
 import interface_adapter.ViewNetworth.UserHomeViewModel;
-import interface_adapter.signup.SignupViewModel;
 import use_case.login.LoginOutputBoundary;
 import use_case.login.LoginOutputData;
 
@@ -42,15 +41,5 @@ public class LoginPresenter implements LoginOutputBoundary {
         final LoginState loginState = loginViewModel.getState();
         loginState.setLoginError(error);
         loginViewModel.notifyStateChanged();
-    }
-
-    @Override
-    public void switchToSignupView() {
-        // an old error message should not still be showing the next time the login view opens
-        loginViewModel.getState().setLoginError(null);
-        loginViewModel.notifyStateChanged();
-
-        viewManagerModel.setState(SignupViewModel.VIEW_NAME);
-        viewManagerModel.notifyViewChanged();
     }
 }

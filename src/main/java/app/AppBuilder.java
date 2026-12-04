@@ -1,6 +1,7 @@
 package app;
 
 import data_access.SaveNetworthDataAccessObject;
+import data_access.OrderAccountDataAccessObject;
 import data_access.SavePortfolioDataAccessObject;
 import data_access.LoginUserDataAccessObject;
 import data_access.StockMarketDataAccessObject;
@@ -51,12 +52,17 @@ import interface_adapter.login.LoginViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.switch_view.SwitchViewController;
+import interface_adapter.switch_view.SwitchViewPresenter;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInteractor;
 import use_case.login.LoginOutputBoundary;
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
+import use_case.switch_view.SwitchViewInputBoundary;
+import use_case.switch_view.SwitchViewInteractor;
+import use_case.switch_view.SwitchViewOutputBoundary;
 import use_case.view_networth.SaveNetworthInputBoundary;
 import use_case.view_networth.SaveNetworthInteractor;
 import use_case.view_networth.ViewNetworthInputBoundary;
@@ -109,6 +115,9 @@ public class AppBuilder {
     // same portfolio that the net worth is calculated from.
     private final SavePortfolioDataAccessObject savePortfolioDataAccessObject =
             new SavePortfolioDataAccessObject();
+    // Each user's buy/sell order history.
+    private final OrderAccountDataAccessObject orderAccountDataAccessObject =
+            new OrderAccountDataAccessObject();
     private final StockMarketDataAccessObject stockMarketDataAccessObject =
             new StockMarketDataAccessObject();
 
@@ -122,7 +131,7 @@ public class AppBuilder {
     private final JPanel portfolioScreen = new JPanel(new BorderLayout());
     private ViewNetworthViewModel viewNetworthViewModel;
     private ViewNetworthView viewNetworthView;
-    private ViewNetworthController viewNetworthController;
+    private SwitchViewController switchViewController;
 
     public AppBuilder() {
         cardPanel.setLayout(cardLayout);
@@ -180,9 +189,11 @@ public class AppBuilder {
         final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(stockMarketDataAccessObject, "USD");
         final OrderViewModel orderViewModel = new OrderViewModel();
         final BuyOrderController buyOrderController = new BuyOrderController(new BuyOrderInteractor(
-                quotes, savePortfolioDataAccessObject, new BuyOrderPresenter(orderViewModel), Clock.systemUTC()));
+                quotes, orderAccountDataAccessObject, savePortfolioDataAccessObject,
+                new BuyOrderPresenter(orderViewModel), Clock.systemUTC()));
         final SellOrderController sellOrderController = new SellOrderController(new SellOrderInteractor(
-                quotes, savePortfolioDataAccessObject, new SellOrderPresenter(orderViewModel), Clock.systemUTC()));
+                quotes, orderAccountDataAccessObject, savePortfolioDataAccessObject,
+                new SellOrderPresenter(orderViewModel), Clock.systemUTC()));
 
         // The user's cash, holdings and orders, shown under the buy/sell form
         final OrderActivityView orderActivityView = new OrderActivityView();
@@ -195,7 +206,7 @@ public class AppBuilder {
                     holdings.put(holding.symbol(), holding.quantity());
                 }
                 return orderActivityPresenter.present(savePortfolioDataAccessObject.getCash(userName),
-                        holdings, savePortfolioDataAccessObject.getOrderHistory(userName));
+                        holdings, orderAccountDataAccessObject.getOrderHistory(userName));
             }
 
             @Override
@@ -228,8 +239,8 @@ public class AppBuilder {
         // On the left are the same Portfolio / Stocks buttons as the home screen.
         final JButton portfolioButton = new JButton("Portfolio");
         final JButton stocksButton = new JButton("Stocks");
-        portfolioButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
-        stocksButton.addActionListener(evt -> viewNetworthController.switchToStockView());
+        portfolioButton.addActionListener(evt -> switchViewController.execute(UserHomeViewModel.VIEW_NAME));
+        stocksButton.addActionListener(evt -> switchViewController.execute(ViewStockListViewModel.VIEW_NAME));
         final JPanel buttonPanel = new JPanel(new GridLayout(0, 1, 0, 8));
         buttonPanel.setBackground(new Color(245, 245, 245));
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
@@ -343,9 +354,25 @@ public class AppBuilder {
         final ViewNetworthInputBoundary viewNetworthInteractor = new ViewNetworthInteractor(
                 viewNetworthOutputBoundary, new ViewNetworthDataAccessObject());
 
-        viewNetworthController = new ViewNetworthController(viewNetworthInteractor);
+        final ViewNetworthController viewNetworthController = new ViewNetworthController(viewNetworthInteractor);
         userHomeView.setController(viewNetworthController);
-        viewNetworthView.setController(viewNetworthController);
+        return this;
+    }
+
+    /**
+     * Adds the Switch View Use Case, which the Register, Back to login, Back, Portfolio and Stocks
+     * buttons use to open another view.
+     * @return this builder
+     */
+    public AppBuilder addSwitchViewUseCase() {
+        final SwitchViewOutputBoundary switchViewOutputBoundary = new SwitchViewPresenter(viewManagerModel);
+        final SwitchViewInputBoundary switchViewInteractor = new SwitchViewInteractor(switchViewOutputBoundary);
+
+        switchViewController = new SwitchViewController(switchViewInteractor);
+        loginView.setSwitchViewController(switchViewController);
+        signupView.setSwitchViewController(switchViewController);
+        userHomeView.setSwitchViewController(switchViewController);
+        viewNetworthView.setSwitchViewController(switchViewController);
         return this;
     }
 

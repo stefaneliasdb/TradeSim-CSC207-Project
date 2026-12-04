@@ -12,12 +12,13 @@ import interface_adapter.login.LoginViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.switch_view.SwitchViewController;
+import interface_adapter.switch_view.SwitchViewPresenter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.login.LoginInteractor;
 import use_case.signup.SignupInteractor;
-import use_case.view_networth.ViewNetworthInputBoundary;
-import use_case.view_networth.ViewNetworthInputData;
+import use_case.switch_view.SwitchViewInteractor;
 
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -77,20 +78,13 @@ class LoginFlowTest {
                     new LoginPresenter(viewManagerModel, loginViewModel))));
             loginView.setSaveNetworthController(new SaveNetworthController(
                     inputData -> savedNetworthUsernames.add(inputData.getUserName())));
-            userHomeView.setController(new ViewNetworthController(new ViewNetworthInputBoundary() {
-                @Override
-                public void execute(ViewNetworthInputData inputData) {
-                    viewedNetworthUsernames.add(inputData.getUserName());
-                }
-
-                @Override
-                public void switchToUserHomeView() {
-                }
-
-                @Override
-                public void switchToStockView() {
-                }
-            }));
+            userHomeView.setController(new ViewNetworthController(
+                    inputData -> viewedNetworthUsernames.add(inputData.getUserName())));
+            final SwitchViewController switchViewController = new SwitchViewController(
+                    new SwitchViewInteractor(new SwitchViewPresenter(viewManagerModel)));
+            loginView.setSwitchViewController(switchViewController);
+            signupView.setSwitchViewController(switchViewController);
+            userHomeView.setSwitchViewController(switchViewController);
 
             viewManagerModel.setState(LoginViewModel.VIEW_NAME);
             viewManagerModel.notifyViewChanged();

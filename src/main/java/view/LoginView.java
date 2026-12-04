@@ -5,6 +5,8 @@ import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginState;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.login.LoginViewModelListener;
+import interface_adapter.signup.SignupViewModel;
+import interface_adapter.switch_view.SwitchViewController;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -36,6 +38,7 @@ public class LoginView extends JPanel implements LoginViewModelListener {
     private final JButton toSignup;
     private LoginController loginController = null;
     private SaveNetworthController saveNetworthController = null;
+    private SwitchViewController switchViewController = null;
 
     public LoginView(LoginViewModel loginViewModel) {
 
@@ -79,7 +82,11 @@ public class LoginView extends JPanel implements LoginViewModelListener {
                 new ActionListener() {
                     @Override
                     public void actionPerformed(ActionEvent evt) {
-                        loginController.switchToSignupView();
+                        // an old error message should not still be showing the next time this view opens
+                        loginViewModel.getState().setLoginError(null);
+                        loginViewModel.notifyStateChanged();
+
+                        switchViewController.execute(SignupViewModel.VIEW_NAME);
                     }
                 }
         );
@@ -191,5 +198,9 @@ public class LoginView extends JPanel implements LoginViewModelListener {
 
     public void setSaveNetworthController(SaveNetworthController saveNetworthController) {
         this.saveNetworthController = saveNetworthController;
+    }
+
+    public void setSwitchViewController(SwitchViewController switchViewController) {
+        this.switchViewController = switchViewController;
     }
 }

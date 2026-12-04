@@ -23,11 +23,4 @@ public class SignupController {
     public void execute(String username, String password1, String password2) {
         userSignupUseCaseInteractor.execute(new SignupInputData(username, password1, password2));
     }
-
-    /**
-     * Executes the "switch to LoginView" Use Case.
-     */
-    public void switchToLoginView() {
-        userSignupUseCaseInteractor.switchToLoginView();
-    }
 }

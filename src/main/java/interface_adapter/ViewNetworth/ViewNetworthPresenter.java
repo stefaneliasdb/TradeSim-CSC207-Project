@@ -1,7 +1,6 @@
 package interface_adapter.ViewNetworth;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.ViewStockListViewModel;
 import use_case.view_networth.ViewNetworthOutputBoundary;
 import use_case.view_networth.ViewNetworthOutputData;
 
@@ -27,18 +26,6 @@ public class ViewNetworthPresenter implements ViewNetworthOutputBoundary {
 
         // switch from the user home view to the net worth graph
         viewManagerModel.setState(ViewNetworthViewModel.VIEW_NAME);
-        viewManagerModel.notifyViewChanged();
-    }
-
-    @Override
-    public void switchToUserHomeView() {
-        viewManagerModel.setState(UserHomeViewModel.VIEW_NAME);
-        viewManagerModel.notifyViewChanged();
-    }
-
-    @Override
-    public void switchToStockView() {
-        viewManagerModel.setState(ViewStockListViewModel.VIEW_NAME);
         viewManagerModel.notifyViewChanged();
     }
 }

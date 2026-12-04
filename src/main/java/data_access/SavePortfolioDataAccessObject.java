@@ -1,32 +1,23 @@
 package data_access;
 
-import entity.Holding;
-import entity.Order;
-import entity.OrderType;
 import entity.Portfolio;
-import use_case.order.OrderAccountGateway;
-import use_case.order.OrderAccountSnapshot;
+import use_case.order.OrderPortfolioDataAccessInterface;
 import use_case.view_networth.SavePortfolioDataAccessInterface;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 //in-memory save only
-// The user's portfolio and cash. Buy and sell orders change them through OrderAccountGateway,
-// and the net worth use case reads them through SavePortfolioDataAccessInterface.
 public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInterface,
-                                                      OrderAccountGateway {
+                                                      OrderPortfolioDataAccessInterface {
 
     private Map<String, List<List<Object>>> userToPortfolio = new HashMap<String, List<List<Object>>>();
     private Map<String, BigDecimal> userToCash = new HashMap<String, BigDecimal>();
-    private Map<String, List<Order>> userToOrderHistory = new HashMap<String, List<Order>>();
 
     private List<Object> saveHoldings(String userName, String symbol, int quantity, BigDecimal totalPurchaseCost,
                          Instant firstPurchasedAt) {
@@ -85,50 +76,5 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
                      (Instant) holding.get(3));
         }
         return portfolio;
-    }
-
-    public synchronized List<Order> getOrderHistory(String userName) {
-        return new ArrayList<Order>(userToOrderHistory.getOrDefault(userName, new ArrayList<Order>()));
-    }
-
-    @Override
-    public synchronized Optional<OrderAccountSnapshot> findAccount(String userName, String symbol) {
-        if (!hasPortfolio(userName)) {
-            return Optional.empty();
-        }
-        return Optional.of(new OrderAccountSnapshot(getCash(userName),
-                getPortfolio(userName).getQuantity(symbol)));
-    }
-
-    @Override
-    public synchronized boolean commitTrade(Order order, OrderAccountSnapshot expected,
-                                            OrderAccountSnapshot updated) {
-        String userName = order.getUserID();
-        if (!hasPortfolio(userName)) {
-            return false;
-        }
-        // the account must not have changed since the order read it
-        Portfolio portfolio = getPortfolio(userName);
-        if (getCash(userName).compareTo(expected.cash()) != 0
-                || portfolio.getQuantity(order.getSymbol()) != expected.quantity()) {
-            return false;
-        }
-
-        if (order.getType() == OrderType.BUY) {
-            portfolio.addShares(order.getSymbol(), order.getQuantity(),
-                    order.getExecutionPrice(), order.getExecutedAt());
-        } else {
-            portfolio.removeShares(order.getSymbol(), order.getQuantity());
-        }
-
-        List<List<Object>> holdings = new ArrayList<List<Object>>();
-        for (Holding holding : portfolio.getHoldings()) {
-            holdings.add(saveHoldings(userName, holding.symbol(), holding.quantity(),
-                    holding.totalPurchaseCost(), holding.firstPurchasedAt()));
-        }
-        savePortfolio(userName, holdings);
-        saveCash(userName, updated.cash());
-        userToOrderHistory.computeIfAbsent(userName, name -> new ArrayList<Order>()).add(order);
-        return true;
     }
 }

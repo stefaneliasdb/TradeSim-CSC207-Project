@@ -35,11 +35,6 @@ class LoginInteractorTest {
             public void prepareFailView(String error) {
                 fail("Use case failure is unexpected.");
             }
-
-            @Override
-            public void switchToSignupView() {
-                fail("Switching to the signup view is unexpected.");
-            }
         };
 
         final LoginInputBoundary interactor = new LoginInteractor(userRepository, successPresenter);
@@ -71,34 +66,6 @@ class LoginInteractorTest {
                 failureMessage(new LoginInputData("paul", "password"), userRepository));
     }
 
-    @Test
-    void switchToSignupViewTest() {
-        final AtomicBoolean switched = new AtomicBoolean();
-
-        final LoginOutputBoundary presenter = new LoginOutputBoundary() {
-            @Override
-            public void prepareSuccessView(LoginOutputData outputData) {
-                fail("Use case success is unexpected.");
-            }
-
-            @Override
-            public void prepareFailView(String error) {
-                fail("Use case failure is unexpected.");
-            }
-
-            @Override
-            public void switchToSignupView() {
-                switched.set(true);
-            }
-        };
-
-        final LoginInputBoundary interactor =
-                new LoginInteractor(new InMemoryUserDataAccessObject(), presenter);
-        interactor.switchToSignupView();
-
-        assertTrue(switched.get());
-    }
-
     /**
      * Runs the login use case, expecting it to fail.
      * @return the error message that was given to the presenter
@@ -116,11 +83,6 @@ class LoginInteractorTest {
             @Override
             public void prepareFailView(String error) {
                 message.set(error);
-            }
-
-            @Override
-            public void switchToSignupView() {
-                fail("Switching to the signup view is unexpected.");
             }
         };
 

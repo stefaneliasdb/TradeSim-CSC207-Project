@@ -22,11 +22,4 @@ public class LoginController {
     public void execute(String username, String password) {
         loginUseCaseInteractor.execute(new LoginInputData(username, password));
     }
-
-    /**
-     * Executes the "switch to SignupView" Use Case.
-     */
-    public void switchToSignupView() {
-        loginUseCaseInteractor.switchToSignupView();
-    }
 }

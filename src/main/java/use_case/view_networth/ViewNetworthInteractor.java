@@ -29,14 +29,4 @@ public class ViewNetworthInteractor implements ViewNetworthInputBoundary {
         viewNetworthPresenter.prepareNetworthView(
                 new ViewNetworthOutputData(networthHistory));
     }
-
-    @Override
-    public void switchToUserHomeView() {
-        viewNetworthPresenter.switchToUserHomeView();
-    }
-
-    @Override
-    public void switchToStockView() {
-        viewNetworthPresenter.switchToStockView();
-    }
 }

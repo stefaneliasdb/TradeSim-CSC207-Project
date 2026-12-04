@@ -24,6 +24,7 @@ Main {
                     .addSaveNetworthUseCase()
                     .addViewNetworthUseCase()
                     .addPortfolioSummaryUseCase()
+                    .addSwitchViewUseCase()
                     .build();
 
             application.setSize(1420, 760);

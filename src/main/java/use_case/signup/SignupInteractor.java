@@ -41,9 +41,4 @@ public class SignupInteractor implements SignupInputBoundary {
             userPresenter.prepareSuccessView(new SignupOutputData(user.getUserName()));
         }
     }
-
-    @Override
-    public void switchToLoginView() {
-        userPresenter.switchToLoginView();
-    }
 }
