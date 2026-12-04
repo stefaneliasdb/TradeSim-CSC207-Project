@@ -2,6 +2,7 @@ package app;
 
 import data_access.SaveNetworthDataAccessObject;
 import data_access.OrderAccountDataAccessObject;
+import data_access.OrderTradeDataAccessObject;
 import data_access.SavePortfolioDataAccessObject;
 import data_access.LoginUserDataAccessObject;
 import data_access.StockMarketDataAccessObject;
@@ -115,9 +116,8 @@ public class AppBuilder {
     // same portfolio that the net worth is calculated from.
     private final SavePortfolioDataAccessObject savePortfolioDataAccessObject =
             new SavePortfolioDataAccessObject();
-    // Each user's buy/sell order history.
-    private final OrderAccountDataAccessObject orderAccountDataAccessObject =
-            new OrderAccountDataAccessObject();
+    private final OrderTradeDataAccessObject orderTrades =
+            new OrderTradeDataAccessObject(savePortfolioDataAccessObject, new OrderAccountDataAccessObject());
     private final StockMarketDataAccessObject stockMarketDataAccessObject =
             new StockMarketDataAccessObject();
 
@@ -189,10 +189,10 @@ public class AppBuilder {
         final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(stockMarketDataAccessObject, "USD");
         final OrderViewModel orderViewModel = new OrderViewModel();
         final BuyOrderController buyOrderController = new BuyOrderController(new BuyOrderInteractor(
-                quotes, orderAccountDataAccessObject, savePortfolioDataAccessObject,
+                quotes, orderTrades,
                 new BuyOrderPresenter(orderViewModel), Clock.systemUTC()));
         final SellOrderController sellOrderController = new SellOrderController(new SellOrderInteractor(
-                quotes, orderAccountDataAccessObject, savePortfolioDataAccessObject,
+                quotes, orderTrades,
                 new SellOrderPresenter(orderViewModel), Clock.systemUTC()));
 
         // The user's cash, holdings and orders, shown under the buy/sell form
@@ -201,12 +201,12 @@ public class AppBuilder {
         final Consumer<String> refreshAccount = userName -> new SwingWorker<OrderActivityState, Void>() {
             @Override
             protected OrderActivityState doInBackground() {
+                final OrderTradeDataAccessObject.OrderActivity activity = orderTrades.readActivity(userName);
                 final Map<String, Integer> holdings = new HashMap<>();
-                for (Holding holding : savePortfolioDataAccessObject.getPortfolio(userName).getHoldings()) {
+                for (Holding holding : activity.account().holdings()) {
                     holdings.put(holding.symbol(), holding.quantity());
                 }
-                return orderActivityPresenter.present(savePortfolioDataAccessObject.getCash(userName),
-                        holdings, orderAccountDataAccessObject.getOrderHistory(userName));
+                return orderActivityPresenter.present(activity.account().cash(), holdings, activity.history());
             }
 
             @Override

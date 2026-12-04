@@ -1,7 +1,8 @@
 package data_access;
 
+import entity.Holding;
 import entity.Portfolio;
-import use_case.order.OrderPortfolioDataAccessInterface;
+import use_case.order.OrderAccountSnapshot;
 import use_case.view_networth.SavePortfolioDataAccessInterface;
 
 import java.math.BigDecimal;
@@ -11,16 +12,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 //in-memory save only
-public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInterface,
-                                                      OrderPortfolioDataAccessInterface {
+public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInterface {
 
     private Map<String, List<List<Object>>> userToPortfolio = new HashMap<String, List<List<Object>>>();
     private Map<String, BigDecimal> userToCash = new HashMap<String, BigDecimal>();
 
-    private List<Object> saveHoldings(String userName, String symbol, int quantity, BigDecimal totalPurchaseCost,
-                         Instant firstPurchasedAt) {
+    private static List<Object> holdingRow(String symbol, int quantity, BigDecimal totalPurchaseCost,
+                                           Instant firstPurchasedAt) {
         List<Object> portfolioList = new ArrayList<Object>();
         portfolioList.add(symbol);
         portfolioList.add(quantity);
@@ -34,7 +35,7 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
         List<List<Object>> totalHoldings = new ArrayList<List<Object>>();
         for (List<Object> l : holdings) {
             totalHoldings.add(
-            saveHoldings(userName, (String) l.get(0), (int) l.get(1), (BigDecimal) l.get(2),
+                    holdingRow((String) l.get(0), (int) l.get(1), (BigDecimal) l.get(2),
                     (Instant) l.get(3))
             );
         }
@@ -59,6 +60,37 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
     @Override
     public synchronized boolean hasPortfolio(String userName) {
         return userToPortfolio.containsKey(userName);
+    }
+
+    synchronized Optional<OrderAccountSnapshot> findOrderAccount(String userName) {
+        final List<List<Object>> rows = userToPortfolio.get(userName);
+        if (rows == null) {
+            return Optional.empty();
+        }
+        final List<Holding> holdings = new ArrayList<>();
+        for (List<Object> row : rows) {
+            holdings.add(new Holding((String) row.get(0), (int) row.get(1),
+                    (BigDecimal) row.get(2), (Instant) row.get(3)));
+        }
+        return Optional.of(new OrderAccountSnapshot(getCash(userName), holdings));
+    }
+
+    synchronized void saveOrderHoldings(String userName, Portfolio portfolio) {
+        savePortfolio(userName, toHoldingRows(portfolio.getHoldings()));
+    }
+
+    synchronized void restoreOrderAccount(String userName, OrderAccountSnapshot snapshot) {
+        userToPortfolio.put(userName, toHoldingRows(snapshot.holdings()));
+        userToCash.put(userName, snapshot.cash());
+    }
+
+    private static List<List<Object>> toHoldingRows(List<Holding> holdings) {
+        final List<List<Object>> rows = new ArrayList<>();
+        for (Holding holding : holdings) {
+            rows.add(holdingRow(holding.symbol(), holding.quantity(),
+                    holding.totalPurchaseCost(), holding.firstPurchasedAt()));
+        }
+        return rows;
     }
 
     @Override

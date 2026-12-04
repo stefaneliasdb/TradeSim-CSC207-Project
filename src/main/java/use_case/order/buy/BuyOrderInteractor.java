@@ -1,20 +1,17 @@
 package use_case.order.buy;
 
-import entity.Holding;
 import entity.Order;
 import entity.OrderType;
 import entity.Portfolio;
-import use_case.order.OrderAccountDataAccessInterface;
+import use_case.order.OrderAccountSnapshot;
 import use_case.order.OrderOutputData;
+import use_case.order.OrderPortfolioDataAccessInterface;
 import use_case.order.OrderQuoteGateway;
 import use_case.order.OrderStatus;
-import use_case.order.OrderPortfolioDataAccessInterface;
 import use_case.order.PlaceOrderInputData;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,17 +20,14 @@ import java.util.UUID;
 /** Validates and executes a purchase of whole shares through the Order boundaries. */
 public final class BuyOrderInteractor implements BuyOrderInputBoundary {
     private final OrderQuoteGateway quotes;
-    private final OrderAccountDataAccessInterface orders;
-    private final OrderPortfolioDataAccessInterface portfolios;
+    private final OrderPortfolioDataAccessInterface accounts;
     private final BuyOrderOutputBoundary output;
     private final Clock clock;
 
-    public BuyOrderInteractor(OrderQuoteGateway quotes, OrderAccountDataAccessInterface orders,
-                              OrderPortfolioDataAccessInterface portfolios,
+    public BuyOrderInteractor(OrderQuoteGateway quotes, OrderPortfolioDataAccessInterface accounts,
                               BuyOrderOutputBoundary output, Clock clock) {
         this.quotes = Objects.requireNonNull(quotes);
-        this.orders = Objects.requireNonNull(orders);
-        this.portfolios = Objects.requireNonNull(portfolios);
+        this.accounts = Objects.requireNonNull(accounts);
         this.output = Objects.requireNonNull(output);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -52,21 +46,19 @@ public final class BuyOrderInteractor implements BuyOrderInputBoundary {
         final String userID = input.userID().strip();
         final String symbol = input.symbol().strip().toUpperCase(Locale.ROOT);
 
-        final Portfolio portfolio;
-        final BigDecimal cash;
+        final Optional<OrderAccountSnapshot> account;
         try {
-            portfolio = portfolios.hasPortfolio(userID) ? portfolios.getPortfolio(userID) : null;
-            cash = portfolio == null ? null : portfolios.getCash(userID);
+            account = accounts.findAccount(userID);
         }
         catch (RuntimeException exception) {
             return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
         }
-        if (portfolio == null) {
+        if (account.isEmpty()) {
             return OrderOutputData.rejected(OrderStatus.ACCOUNT_NOT_FOUND);
         }
-        if (cash == null) {
-            return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
-        }
+        final OrderAccountSnapshot before = account.get();
+        final Portfolio portfolio = new Portfolio(before.holdings());
+        final BigDecimal cash = before.cash();
         if (input.quantity() > Integer.MAX_VALUE - portfolio.getQuantity(symbol)) {
             return OrderOutputData.rejected(OrderStatus.HOLDING_LIMIT_EXCEEDED);
         }
@@ -94,9 +86,9 @@ public final class BuyOrderInteractor implements BuyOrderInputBoundary {
         final BigDecimal newCash = cash.subtract(total);
 
         try {
-            portfolios.savePortfolio(userID, toHoldingsList(portfolio));
-            portfolios.saveCash(userID, newCash);
-            orders.saveOrder(order);
+            if (!accounts.commitTrade(order, before, portfolio, newCash)) {
+                return OrderOutputData.rejected(OrderStatus.ACCOUNT_CHANGED);
+            }
         }
         catch (RuntimeException exception) {
             return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
@@ -104,18 +96,4 @@ public final class BuyOrderInteractor implements BuyOrderInputBoundary {
         return OrderOutputData.filled(order);
     }
 
-    // the holdings in the form OrderPortfolioDataAccessInterface stores them:
-    // symbol, quantity, total purchase cost, first purchase time
-    private static List<List<Object>> toHoldingsList(Portfolio portfolio) {
-        final List<List<Object>> holdings = new ArrayList<List<Object>>();
-        for (Holding holding : portfolio.getHoldings()) {
-            final List<Object> row = new ArrayList<Object>();
-            row.add(holding.symbol());
-            row.add(holding.quantity());
-            row.add(holding.totalPurchaseCost());
-            row.add(holding.firstPurchasedAt());
-            holdings.add(row);
-        }
-        return holdings;
-    }
 }

@@ -1,5 +1,6 @@
 package use_case.order;
 
+import entity.Holding;
 import entity.Order;
 import entity.OrderType;
 import entity.Portfolio;
@@ -12,7 +13,6 @@ import use_case.order.buy.BuyOrderInteractor;
 import use_case.order.sell.SellOrderInteractor;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -38,8 +38,7 @@ class OrderInteractorsTest {
     private static final Clock CLOCK = Clock.fixed(EXECUTED_AT, ZoneOffset.UTC);
     private static final PlaceOrderInputData REQUEST = new PlaceOrderInputData("Alice", "AAPL", 3);
 
-    private final Portfolios portfolios = new Portfolios();
-    private final Orders orders = new Orders();
+    private final Accounts accounts = new Accounts();
     private final QuoteGateway quotes = new QuoteGateway();
     private final List<OrderOutputData> results = new ArrayList<>();
     private Consumer<OrderOutputData> presenter = results::add;
@@ -48,23 +47,23 @@ class OrderInteractorsTest {
     @EnumSource(Direction.class)
     void successfulTradeSavesPortfolioCashAndOrderBeforePresentation(Direction direction) {
         presenter = result -> {
-            assertEquals(1, orders.history.size(), "The order must be saved before FILLED is presented.");
+            assertEquals(1, accounts.history.size(), "The order must be saved before FILLED is presented.");
             assertTrue(result.isSuccess());
             results.add(result);
         };
 
         execute(direction, new PlaceOrderInputData(" Alice ", " aapl ", 3));
 
-        assertEquals("Alice", portfolios.userName);
+        assertEquals("Alice", accounts.userName);
         assertEquals("AAPL", quotes.symbol);
-        assertEquals(1, portfolios.lookups);
+        assertEquals(1, accounts.lookups);
         assertEquals(1, quotes.lookups);
-        assertEquals(1, portfolios.saves);
+        assertEquals(1, accounts.saves);
         assertEquals(direction == Direction.BUY ? new BigDecimal("69.625") : new BigDecimal("130.375"),
-                portfolios.cash);
-        assertEquals(direction == Direction.BUY ? 8 : 2, portfolios.quantity("AAPL"));
+                accounts.cash);
+        assertEquals(direction == Direction.BUY ? 8 : 2, accounts.quantity("AAPL"));
 
-        final Order order = orders.history.getFirst();
+        final Order order = accounts.history.getFirst();
         assertNotNull(UUID.fromString(order.getOrderID()));
         assertEquals("Alice", order.getUserID());
         assertEquals("AAPL", order.getSymbol());
@@ -81,27 +80,27 @@ class OrderInteractorsTest {
 
     @Test
     void buyAcceptsExactBalanceWithoutRoundingFractionalPrices() {
-        portfolios.setAccount("0.37037036703703703670", "AAPL", 0);
+        accounts.setAccount("0.37037036703703703670", "AAPL", 0);
         quotes.price = Optional.of(new BigDecimal("0.12345678901234567890"));
 
         execute(Direction.BUY, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(0, portfolios.cash.signum());
-        assertEquals(3, portfolios.quantity("AAPL"));
+        assertEquals(0, accounts.cash.signum());
+        assertEquals(3, accounts.quantity("AAPL"));
         assertEquals(new BigDecimal("0.37037036703703703670"), results.getFirst().getTotalValue());
     }
 
     @Test
     void sellAllowsAllOwnedSharesAndPreservesMoneyPrecision() {
-        portfolios.setAccount("0.01", "AAPL", 3);
+        accounts.setAccount("0.01", "AAPL", 3);
         quotes.price = Optional.of(new BigDecimal("0.12345678901234567890"));
 
         execute(Direction.SELL, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(new BigDecimal("0.38037036703703703670"), portfolios.cash);
-        assertEquals(0, portfolios.quantity("AAPL"));
+        assertEquals(new BigDecimal("0.38037036703703703670"), accounts.cash);
+        assertEquals(0, accounts.quantity("AAPL"));
     }
 
     @ParameterizedTest
@@ -110,7 +109,7 @@ class OrderInteractorsTest {
         execute(direction, request);
 
         assertRejected(OrderStatus.INVALID_REQUEST);
-        assertEquals(0, portfolios.lookups);
+        assertEquals(0, accounts.lookups);
         assertEquals(0, quotes.lookups);
     }
 
@@ -133,14 +132,14 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void symbolNormalizationDoesNotDependOnDefaultLocale(Direction direction) {
-        portfolios.setAccount("100.00", "IBM", 5);
+        accounts.setAccount("100.00", "IBM", 5);
         final Locale previous = Locale.getDefault();
         try {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             execute(direction, new PlaceOrderInputData(" Alice ", " ibm\t", 1));
             assertEquals("IBM", quotes.symbol);
-            assertEquals("IBM", orders.history.getFirst().getSymbol());
-            assertEquals("Alice", portfolios.userName);
+            assertEquals("IBM", accounts.history.getFirst().getSymbol());
+            assertEquals("Alice", accounts.userName);
         }
         finally {
             Locale.setDefault(previous);
@@ -150,7 +149,7 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void missingAccountRejectsWithoutQuoteOrSave(Direction direction) {
-        portfolios.holdings = null;
+        accounts.holdings = null;
 
         execute(direction, REQUEST);
 
@@ -161,7 +160,7 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void accountLookupFailureIsServiceUnavailable(Direction direction) {
-        portfolios.lookupFailure = new IllegalStateException("Storage offline");
+        accounts.lookupFailure = new IllegalStateException("Storage offline");
 
         execute(direction, REQUEST);
 
@@ -172,7 +171,7 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void missingCashIsServiceUnavailable(Direction direction) {
-        portfolios.nullCash = true;
+        accounts.nullCash = true;
 
         execute(direction, REQUEST);
 
@@ -213,7 +212,7 @@ class OrderInteractorsTest {
 
     @Test
     void buyRejectsInsufficientCashWithoutSaving() {
-        portfolios.setAccount("30.37499999999999999999", "AAPL", 5);
+        accounts.setAccount("30.37499999999999999999", "AAPL", 5);
 
         execute(Direction.BUY, REQUEST);
 
@@ -222,7 +221,7 @@ class OrderInteractorsTest {
 
     @Test
     void buyRejectsHoldingOverflowBeforeLookingUpQuote() {
-        portfolios.setAccount("1000", "AAPL", Integer.MAX_VALUE - 2);
+        accounts.setAccount("1000", "AAPL", Integer.MAX_VALUE - 2);
 
         execute(Direction.BUY, REQUEST);
 
@@ -232,17 +231,17 @@ class OrderInteractorsTest {
 
     @Test
     void buyAllowsLargestSupportedHolding() {
-        portfolios.setAccount("1000", "AAPL", Integer.MAX_VALUE - 3);
+        accounts.setAccount("1000", "AAPL", Integer.MAX_VALUE - 3);
 
         execute(Direction.BUY, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(Integer.MAX_VALUE, portfolios.quantity("AAPL"));
+        assertEquals(Integer.MAX_VALUE, accounts.quantity("AAPL"));
     }
 
     @Test
     void sellRejectsInsufficientSharesBeforeLookingUpQuote() {
-        portfolios.setAccount("100", "AAPL", 2);
+        accounts.setAccount("100", "AAPL", 2);
 
         execute(Direction.SELL, REQUEST);
 
@@ -252,7 +251,7 @@ class OrderInteractorsTest {
 
     @Test
     void sellCannotCreateAShortPositionFromAMissingHolding() {
-        portfolios.setAccount("100", "AAPL", 0);
+        accounts.setAccount("100", "AAPL", 0);
 
         execute(Direction.SELL, new PlaceOrderInputData("Alice", "AAPL", 1));
 
@@ -262,14 +261,16 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void saveFailureIsServiceUnavailable(Direction direction) {
-        portfolios.saveFailure = new IllegalStateException("Storage write failed");
+        accounts.saveFailure = new IllegalStateException("Storage write failed");
 
         execute(direction, REQUEST);
 
         assertEquals(1, results.size());
         assertEquals(OrderStatus.SERVICE_UNAVAILABLE, results.getFirst().getStatus());
         assertFalse(results.getFirst().isSuccess());
-        assertTrue(orders.history.isEmpty());
+        assertEquals(new BigDecimal("100.00"), accounts.cash);
+        assertEquals(5, accounts.quantity("AAPL"));
+        assertTrue(accounts.history.isEmpty());
     }
 
     @ParameterizedTest
@@ -283,8 +284,8 @@ class OrderInteractorsTest {
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> execute(direction, REQUEST)));
 
-        assertEquals(1, portfolios.saves);
-        assertEquals(1, orders.history.size());
+        assertEquals(1, accounts.saves);
+        assertEquals(1, accounts.history.size());
         assertEquals(1, results.size());
         assertEquals(OrderStatus.FILLED, results.getFirst().getStatus());
     }
@@ -295,17 +296,17 @@ class OrderInteractorsTest {
         execute(direction, new PlaceOrderInputData("Alice", "AAPL", 1));
         execute(direction, new PlaceOrderInputData("Alice", "AAPL", 1));
 
-        assertEquals(2, orders.history.size());
-        assertNotEquals(orders.history.get(0).getOrderID(), orders.history.get(1).getOrderID());
+        assertEquals(2, accounts.history.size());
+        assertNotEquals(accounts.history.get(0).getOrderID(), accounts.history.get(1).getOrderID());
         assertTrue(results.stream().allMatch(OrderOutputData::isSuccess));
     }
 
     private void execute(Direction direction, PlaceOrderInputData request) {
         if (direction == Direction.BUY) {
-            new BuyOrderInteractor(quotes, orders, portfolios, presenter::accept, CLOCK).execute(request);
+            new BuyOrderInteractor(quotes, accounts, presenter::accept, CLOCK).execute(request);
         }
         else {
-            new SellOrderInteractor(quotes, orders, portfolios, presenter::accept, CLOCK).execute(request);
+            new SellOrderInteractor(quotes, accounts, presenter::accept, CLOCK).execute(request);
         }
     }
 
@@ -316,17 +317,18 @@ class OrderInteractorsTest {
         assertFalse(result.isSuccess());
         assertNull(result.getOrderID());
         assertNull(result.getTotalValue());
-        assertEquals(0, portfolios.saves);
-        assertTrue(orders.history.isEmpty());
+        assertEquals(0, accounts.saves);
+        assertTrue(accounts.history.isEmpty());
     }
 
     private enum Direction {
         BUY, SELL
     }
 
-    /** The user's portfolio and cash, in memory. Starts with 100.00 cash and 5 AAPL shares. */
-    private static final class Portfolios implements OrderPortfolioDataAccessInterface {
-        private List<List<Object>> holdings;
+    /** An account store that starts with 100.00 cash and five AAPL shares. */
+    private static final class Accounts implements OrderPortfolioDataAccessInterface {
+        private final List<Order> history = new ArrayList<>();
+        private List<Holding> holdings;
         private BigDecimal cash;
         private int lookups;
         private int saves;
@@ -335,75 +337,48 @@ class OrderInteractorsTest {
         private RuntimeException saveFailure;
         private boolean nullCash;
 
-        Portfolios() {
+        Accounts() {
             setAccount("100.00", "AAPL", 5);
         }
 
         void setAccount(String startingCash, String symbol, int quantity) {
             cash = new BigDecimal(startingCash);
-            holdings = new ArrayList<>();
-            if (quantity > 0) {
-                holdings.add(List.of(symbol, quantity, BigDecimal.valueOf(quantity), EXECUTED_AT.minusSeconds(60)));
-            }
+            holdings = quantity == 0 ? List.of() : List.of(new Holding(
+                    symbol, quantity, BigDecimal.valueOf(quantity), EXECUTED_AT.minusSeconds(60)));
         }
 
         int quantity(String symbol) {
-            return getPortfolio(userName).getQuantity(symbol);
+            return new Portfolio(holdings).getQuantity(symbol);
         }
 
         @Override
-        public boolean hasPortfolio(String requestedUserName) {
+        public Optional<OrderAccountSnapshot> findAccount(String requestedUserName) {
             lookups++;
             userName = requestedUserName;
             if (lookupFailure != null) {
                 throw lookupFailure;
             }
-            return holdings != null;
-        }
-
-        @Override
-        public Portfolio getPortfolio(String requestedUserName) {
-            final Portfolio portfolio = new Portfolio();
-            for (List<Object> holding : holdings) {
-                final int quantity = (int) holding.get(1);
-                portfolio.addShares((String) holding.get(0), quantity,
-                        ((BigDecimal) holding.get(2)).divide(BigDecimal.valueOf(quantity), 10, RoundingMode.HALF_UP),
-                        (Instant) holding.get(3));
+            if (holdings == null) {
+                return Optional.empty();
             }
-            return portfolio;
+            if (nullCash) {
+                throw new IllegalStateException("Account cash has not been saved.");
+            }
+            return Optional.of(new OrderAccountSnapshot(cash, holdings));
         }
 
         @Override
-        public BigDecimal getCash(String requestedUserName) {
-            return nullCash ? null : cash;
-        }
-
-        @Override
-        public void savePortfolio(String requestedUserName, List<List<Object>> newHoldings) {
+        public boolean commitTrade(Order order, OrderAccountSnapshot expected,
+                                   Portfolio updatedPortfolio, BigDecimal updatedCash) {
             saves++;
+            assertEquals(new OrderAccountSnapshot(cash, holdings), expected);
             if (saveFailure != null) {
                 throw saveFailure;
             }
-            holdings = newHoldings;
-        }
-
-        @Override
-        public void saveCash(String requestedUserName, BigDecimal newCash) {
-            cash = newCash;
-        }
-    }
-
-    private static final class Orders implements OrderAccountDataAccessInterface {
-        private final List<Order> history = new ArrayList<>();
-
-        @Override
-        public void saveOrder(Order order) {
+            holdings = updatedPortfolio.getHoldings();
+            cash = updatedCash;
             history.add(order);
-        }
-
-        @Override
-        public List<Order> getOrderHistory(String userName) {
-            return new ArrayList<>(history);
+            return true;
         }
     }
 

@@ -23,4 +23,13 @@ public class OrderAccountDataAccessObject implements OrderAccountDataAccessInter
     public synchronized List<Order> getOrderHistory(String userName) {
         return new ArrayList<Order>(userToOrderHistory.getOrDefault(userName, new ArrayList<Order>()));
     }
+
+    synchronized void restoreOrderHistory(String userName, List<Order> history) {
+        if (history.isEmpty()) {
+            userToOrderHistory.remove(userName);
+        }
+        else {
+            userToOrderHistory.put(userName, new ArrayList<>(history));
+        }
+    }
 }

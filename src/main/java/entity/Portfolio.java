@@ -15,6 +15,13 @@ public class Portfolio {
     public Portfolio() {
     }
 
+    /** Creates a working portfolio from saved holdings, preserving their recorded purchase costs. */
+    public Portfolio(List<Holding> savedHoldings) {
+        for (Holding holding : savedHoldings) {
+            holdings.put(holding.symbol(), holding);
+        }
+    }
+
     public List<Holding> getHoldings() {
         return new ArrayList<>(holdings.values());
     }
