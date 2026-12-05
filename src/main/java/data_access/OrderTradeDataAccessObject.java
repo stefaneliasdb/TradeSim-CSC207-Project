@@ -5,6 +5,7 @@ import entity.Order;
 import entity.Portfolio;
 import use_case.order.OrderAccountSnapshot;
 import use_case.order.OrderPortfolioDataAccessInterface;
+import use_case.order.activity.OrderActivityDataAccessInterface;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -12,7 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /** Coordinates the shared in-memory portfolio and order history for a trade. */
-public final class OrderTradeDataAccessObject implements OrderPortfolioDataAccessInterface {
+public final class OrderTradeDataAccessObject implements OrderPortfolioDataAccessInterface,
+        OrderActivityDataAccessInterface {
     private final SavePortfolioDataAccessObject portfolios;
     private final OrderAccountDataAccessObject orders;
 
@@ -56,6 +58,7 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
     }
 
     /** Returns one consistent account and history for the Order activity panel. */
+    @Override
     public OrderActivity readActivity(String userName) {
         synchronized (portfolios) {
             synchronized (orders) {
@@ -67,12 +70,6 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
 
     private static boolean sameAccount(PortfolioSnapshot current, OrderAccountSnapshot expected) {
         return current.cash().compareTo(expected.cash()) == 0 && current.holdings().equals(expected.holdings());
-    }
-
-    public record OrderActivity(OrderAccountSnapshot account, List<Order> history) {
-        public OrderActivity {
-            history = List.copyOf(history);
-        }
     }
 
     private record TradeMemento(PortfolioSnapshot portfolio, List<Order> history) {

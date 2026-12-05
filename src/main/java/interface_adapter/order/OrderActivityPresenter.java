@@ -1,6 +1,7 @@
 package interface_adapter.order;
 
-import entity.Order;
+import use_case.order.activity.OrderActivityOutputBoundary;
+import use_case.order.activity.OrderActivityOutputData;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,22 +12,34 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Formats a local practice-account receipt; the team's Portfolio view remains independent. */
-public final class OrderActivityPresenter {
+/** Formats the user's cash, holdings and order history for the order activity panel. */
+public final class OrderActivityPresenter implements OrderActivityOutputBoundary {
     private final DateTimeFormatter time = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
+    private final OrderActivityViewModel orderActivityViewModel;
 
-    public OrderActivityState present(BigDecimal cash, Map<String, Integer> holdings, List<Order> history) {
-        String holdingsText = holdings.entrySet().stream().sorted(Map.Entry.comparingByKey())
+    public OrderActivityPresenter(OrderActivityViewModel orderActivityViewModel) {
+        this.orderActivityViewModel = orderActivityViewModel;
+    }
+
+    @Override
+    public void prepareSuccessView(OrderActivityOutputData outputData) {
+        String holdingsText = outputData.getHoldings().entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getKey() + ": " + entry.getValue())
                 .collect(Collectors.joining("   |   "));
-        List<String> trades = history.stream().sorted(Comparator.comparing(Order::getExecutedAt).reversed())
-                .map(order -> time.format(order.getExecutedAt()) + "   " + order.getType() + " "
-                        + order.getQuantity() + " " + order.getSymbol() + "   USD "
-                        + money(order.getTotalValue()))
+        List<String> trades = outputData.getTrades().stream()
+                .sorted(Comparator.comparing(OrderActivityOutputData.Trade::executedAt).reversed())
+                .map(trade -> time.format(trade.executedAt()) + "   " + trade.type() + " "
+                        + trade.quantity() + " " + trade.symbol() + "   USD "
+                        + money(trade.totalValue()))
                 .toList();
-        return new OrderActivityState("Cash: USD " + money(cash),
-                holdingsText.isEmpty() ? "Shares: none" : "Shares: " + holdingsText, trades);
+        orderActivityViewModel.setState(new OrderActivityState("Cash: USD " + money(outputData.getCash()),
+                holdingsText.isEmpty() ? "Shares: none" : "Shares: " + holdingsText, trades));
+    }
+
+    @Override
+    public void prepareFailView(String errorMessage) {
+        orderActivityViewModel.notifyRefreshFailed();
     }
 
     private static String money(BigDecimal value) {

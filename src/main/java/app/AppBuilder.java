@@ -9,7 +9,6 @@ import data_access.StockMarketDataAccessObject;
 import data_access.ViewNetworthDataAccessObject;
 import data_access.order.StockOrderQuoteGateway;
 import entity.HistoricalPrice;
-import entity.Holding;
 import entity.User;
 import entity.UserFactory;
 import interface_adapter.portfolio_summary.PortfolioSummaryController;
@@ -24,8 +23,9 @@ import interface_adapter.ViewStockChartViewModel;
 import interface_adapter.ViewStockListController;
 import interface_adapter.ViewStockListPresenter;
 import interface_adapter.ViewStockListViewModel;
+import interface_adapter.order.OrderActivityController;
 import interface_adapter.order.OrderActivityPresenter;
-import interface_adapter.order.OrderActivityState;
+import interface_adapter.order.OrderActivityViewModel;
 import interface_adapter.order.OrderViewModel;
 import interface_adapter.order.buy.BuyOrderController;
 import interface_adapter.order.buy.BuyOrderPresenter;
@@ -34,6 +34,7 @@ import interface_adapter.order.sell.SellOrderPresenter;
 import use_case.ViewStockChartInteractor;
 import use_case.ViewStockChartOutputBoundary;
 import use_case.ViewStockListInteractor;
+import use_case.order.activity.OrderActivityInteractor;
 import use_case.order.buy.BuyOrderInteractor;
 import use_case.order.sell.SellOrderInteractor;
 import view.OrderActivityView;
@@ -88,10 +89,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.time.Clock;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
@@ -195,30 +193,12 @@ public class AppBuilder {
                 quotes, orderTrades,
                 new SellOrderPresenter(orderViewModel), Clock.systemUTC()));
 
-        // The user's cash, holdings and orders, shown under the buy/sell form
-        final OrderActivityView orderActivityView = new OrderActivityView();
-        final OrderActivityPresenter orderActivityPresenter = new OrderActivityPresenter();
-        final Consumer<String> refreshAccount = userName -> new SwingWorker<OrderActivityState, Void>() {
-            @Override
-            protected OrderActivityState doInBackground() {
-                final OrderTradeDataAccessObject.OrderActivity activity = orderTrades.readActivity(userName);
-                final Map<String, Integer> holdings = new HashMap<>();
-                for (Holding holding : activity.account().holdings()) {
-                    holdings.put(holding.symbol(), holding.quantity());
-                }
-                return orderActivityPresenter.present(activity.account().cash(), holdings, activity.history());
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    orderActivityView.display(get());
-                }
-                catch (InterruptedException | ExecutionException exception) {
-                    orderActivityView.showRefreshError();
-                }
-            }
-        }.execute();
+        // The user's cash, holdings and orders, shown under the buy/sell form (Order Activity Use Case)
+        final OrderActivityViewModel orderActivityViewModel = new OrderActivityViewModel();
+        final OrderActivityView orderActivityView = new OrderActivityView(orderActivityViewModel);
+        final OrderActivityController orderActivityController = new OrderActivityController(
+                new OrderActivityInteractor(orderTrades, new OrderActivityPresenter(orderActivityViewModel)));
+        final Consumer<String> refreshAccount = orderActivityController::execute;
 
         final OrderView orderView = new OrderView(buyOrderController, sellOrderController, orderViewModel,
                 () -> loginViewModel.getState().getLoggedInUsername(), refreshAccount);

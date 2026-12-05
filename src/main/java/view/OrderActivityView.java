@@ -1,6 +1,7 @@
 package view;
 
 import interface_adapter.order.OrderActivityState;
+import interface_adapter.order.OrderActivityViewModel;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -17,7 +18,7 @@ public final class OrderActivityView extends JPanel {
     private final JLabel notice = new JLabel(" ");
     private final JTextArea history = new JTextArea(9, 42);
 
-    public OrderActivityView() {
+    public OrderActivityView(OrderActivityViewModel orderActivityViewModel) {
         super(new BorderLayout(6, 6));
         setBorder(BorderFactory.createTitledBorder("Local practice account · USD"));
         JPanel balances = new JPanel(new GridLayout(0, 1, 2, 4));
@@ -33,9 +34,18 @@ public final class OrderActivityView extends JPanel {
         history.getAccessibleContext().setAccessibleName("Executed order history");
         add(new JScrollPane(history), BorderLayout.CENTER);
         add(notice, BorderLayout.SOUTH);
+
+        orderActivityViewModel.addPropertyChangeListener(event -> {
+            if ("state".equals(event.getPropertyName())) {
+                display((OrderActivityState) event.getNewValue());
+            }
+            else if ("error".equals(event.getPropertyName())) {
+                showRefreshError();
+            }
+        });
     }
 
-    public void display(OrderActivityState state) {
+    private void display(OrderActivityState state) {
         cash.setText(state.cashText());
         holdings.setText(state.holdingsText());
         history.setText(state.trades().isEmpty() ? "No executed orders yet."
@@ -44,7 +54,7 @@ public final class OrderActivityView extends JPanel {
         notice.setText("Saved locally; account data is kept between runs.");
     }
 
-    public void showRefreshError() {
+    private void showRefreshError() {
         notice.setText("Account display unavailable. Check saved trades before retrying an order.");
     }
 }
