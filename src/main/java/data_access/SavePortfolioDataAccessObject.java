@@ -2,7 +2,6 @@ package data_access;
 
 import entity.Holding;
 import entity.Portfolio;
-import use_case.order.OrderAccountSnapshot;
 import use_case.view_networth.SavePortfolioDataAccessInterface;
 
 import java.math.BigDecimal;
@@ -12,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 //in-memory save only
@@ -62,7 +62,7 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
         return userToPortfolio.containsKey(userName);
     }
 
-    synchronized Optional<OrderAccountSnapshot> findOrderAccount(String userName) {
+    synchronized Optional<PortfolioSnapshot> findSnapshot(String userName) {
         final List<List<Object>> rows = userToPortfolio.get(userName);
         if (rows == null) {
             return Optional.empty();
@@ -72,14 +72,15 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
             holdings.add(new Holding((String) row.get(0), (int) row.get(1),
                     (BigDecimal) row.get(2), (Instant) row.get(3)));
         }
-        return Optional.of(new OrderAccountSnapshot(getCash(userName), holdings));
+        return Optional.of(new PortfolioSnapshot(getCash(userName), holdings));
     }
 
-    synchronized void saveOrderHoldings(String userName, Portfolio portfolio) {
-        savePortfolio(userName, toHoldingRows(portfolio.getHoldings()));
+    synchronized void saveHoldings(String userName, List<Holding> holdings) {
+        savePortfolio(userName, toHoldingRows(holdings));
     }
 
-    synchronized void restoreOrderAccount(String userName, OrderAccountSnapshot snapshot) {
+    /** Restores the saved state directly so recovery does not repeat a failed save. */
+    synchronized void restoreSnapshot(String userName, PortfolioSnapshot snapshot) {
         userToPortfolio.put(userName, toHoldingRows(snapshot.holdings()));
         userToCash.put(userName, snapshot.cash());
     }
@@ -108,5 +109,12 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
                      (Instant) holding.get(3));
         }
         return portfolio;
+    }
+
+    record PortfolioSnapshot(BigDecimal cash, List<Holding> holdings) {
+        PortfolioSnapshot {
+            Objects.requireNonNull(cash);
+            holdings = List.copyOf(holdings);
+        }
     }
 }

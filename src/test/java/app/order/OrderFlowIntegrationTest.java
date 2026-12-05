@@ -111,7 +111,7 @@ class OrderFlowIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"BUY, CASH", "SELL, CASH", "BUY, ORDER", "SELL, ORDER"})
+    @CsvSource({"BUY, HOLDINGS", "SELL, HOLDINGS", "BUY, CASH", "SELL, CASH", "BUY, ORDER", "SELL, ORDER"})
     void failureAfterAWriteRestoresThePreviousAccount(OrderType type, FailedSave failedSave) {
         final Instant now = Instant.parse("2026-11-23T15:30:00Z");
         final Instant earlier = now.minusSeconds(60);
@@ -126,9 +126,12 @@ class OrderFlowIntegrationTest {
         final Order existingOrder = new Order("earlier", "Alice", "AAPL", OrderType.BUY,
                 2, new BigDecimal("10.00"), earlier);
         orders.saveOrder(existingOrder);
-        final Set<Holding> startingHoldings = Set.copyOf(accounts.findAccount("Alice").orElseThrow().holdings());
+        final Set<Holding> startingHoldings = Set.of(
+                new Holding("AAPL", 2, new BigDecimal("20.125"), earlier),
+                new Holding("MSFT", 3, new BigDecimal("30.375"), earlier));
+        assertEquals(startingHoldings, Set.copyOf(accounts.findAccount("Alice").orElseThrow().holdings()));
 
-        portfolios.failAfterCashSave = failedSave == FailedSave.CASH;
+        portfolios.failAfter = failedSave;
         orders.failAfterOrderSave = failedSave == FailedSave.ORDER;
         final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(symbol ->
                 Optional.of(new Stock(symbol, "Apple", "USD", new BigDecimal("10.125"))), "USD");
@@ -176,17 +179,26 @@ class OrderFlowIntegrationTest {
     }
 
     private enum FailedSave {
-        CASH, ORDER
+        HOLDINGS, CASH, ORDER
     }
 
     private static class LateFailingPortfolio extends SavePortfolioDataAccessObject {
-        private boolean failAfterCashSave;
+        private FailedSave failAfter;
         private boolean failureTriggered;
+
+        @Override
+        public synchronized void savePortfolio(String userName, List<List<Object>> holdings) {
+            super.savePortfolio(userName, holdings);
+            if (failAfter == FailedSave.HOLDINGS) {
+                failureTriggered = true;
+                throw new IllegalStateException("Holdings save failed after writing");
+            }
+        }
 
         @Override
         public synchronized void saveCash(String userName, BigDecimal cash) {
             super.saveCash(userName, cash);
-            if (failAfterCashSave) {
+            if (failAfter == FailedSave.CASH) {
                 failureTriggered = true;
                 throw new IllegalStateException("Cash save failed after writing");
             }

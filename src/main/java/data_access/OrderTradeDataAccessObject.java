@@ -1,5 +1,6 @@
 package data_access;
 
+import data_access.SavePortfolioDataAccessObject.PortfolioSnapshot;
 import entity.Order;
 import entity.Portfolio;
 import use_case.order.OrderAccountSnapshot;
@@ -22,7 +23,8 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
 
     @Override
     public Optional<OrderAccountSnapshot> findAccount(String userName) {
-        return portfolios.findOrderAccount(userName);
+        return portfolios.findSnapshot(userName)
+                .map(snapshot -> new OrderAccountSnapshot(snapshot.cash(), snapshot.holdings()));
     }
 
     @Override
@@ -32,19 +34,19 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
         // All operations that need both stores acquire the portfolio monitor first.
         synchronized (portfolios) {
             synchronized (orders) {
-                final Optional<OrderAccountSnapshot> current = portfolios.findOrderAccount(userName);
+                final Optional<PortfolioSnapshot> current = portfolios.findSnapshot(userName);
                 if (current.isEmpty() || !sameAccount(current.get(), expected)) {
                     return false;
                 }
 
                 final TradeMemento before = new TradeMemento(current.get(), orders.getOrderHistory(userName));
                 try {
-                    portfolios.saveOrderHoldings(userName, updatedPortfolio);
+                    portfolios.saveHoldings(userName, updatedPortfolio.getHoldings());
                     portfolios.saveCash(userName, updatedCash);
                     orders.saveOrder(order);
                 }
                 catch (RuntimeException exception) {
-                    portfolios.restoreOrderAccount(userName, before.account());
+                    portfolios.restoreSnapshot(userName, before.portfolio());
                     orders.restoreOrderHistory(userName, before.history());
                     throw exception;
                 }
@@ -57,13 +59,13 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
     public OrderActivity readActivity(String userName) {
         synchronized (portfolios) {
             synchronized (orders) {
-                final OrderAccountSnapshot account = portfolios.findOrderAccount(userName).orElseThrow();
+                final OrderAccountSnapshot account = findAccount(userName).orElseThrow();
                 return new OrderActivity(account, orders.getOrderHistory(userName));
             }
         }
     }
 
-    private static boolean sameAccount(OrderAccountSnapshot current, OrderAccountSnapshot expected) {
+    private static boolean sameAccount(PortfolioSnapshot current, OrderAccountSnapshot expected) {
         return current.cash().compareTo(expected.cash()) == 0 && current.holdings().equals(expected.holdings());
     }
 
@@ -73,7 +75,7 @@ public final class OrderTradeDataAccessObject implements OrderPortfolioDataAcces
         }
     }
 
-    private record TradeMemento(OrderAccountSnapshot account, List<Order> history) {
+    private record TradeMemento(PortfolioSnapshot portfolio, List<Order> history) {
         private TradeMemento {
             history = List.copyOf(history);
         }
