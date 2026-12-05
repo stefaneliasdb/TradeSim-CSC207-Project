@@ -1,35 +1,27 @@
 package data_access;
 
 import entity.Holding;
-import entity.Order;
-import entity.OrderType;
 import entity.Portfolio;
-import use_case.order.OrderAccountGateway;
-import use_case.order.OrderAccountSnapshot;
 import use_case.view_networth.SavePortfolioDataAccessInterface;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 //in-memory save only
-// The user's portfolio and cash. Buy and sell orders change them through OrderAccountGateway,
-// and the net worth use case reads them through SavePortfolioDataAccessInterface.
-public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInterface,
-                                                      OrderAccountGateway {
+public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInterface {
 
     private Map<String, List<List<Object>>> userToPortfolio = new HashMap<String, List<List<Object>>>();
     private Map<String, BigDecimal> userToCash = new HashMap<String, BigDecimal>();
-    private Map<String, List<Order>> userToOrderHistory = new HashMap<String, List<Order>>();
 
-    private List<Object> saveHoldings(String userName, String symbol, int quantity, BigDecimal totalPurchaseCost,
-                         Instant firstPurchasedAt) {
+    private static List<Object> holdingRow(String symbol, int quantity, BigDecimal totalPurchaseCost,
+                                           Instant firstPurchasedAt) {
         List<Object> portfolioList = new ArrayList<Object>();
         portfolioList.add(symbol);
         portfolioList.add(quantity);
@@ -43,7 +35,7 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
         List<List<Object>> totalHoldings = new ArrayList<List<Object>>();
         for (List<Object> l : holdings) {
             totalHoldings.add(
-            saveHoldings(userName, (String) l.get(0), (int) l.get(1), (BigDecimal) l.get(2),
+                    holdingRow((String) l.get(0), (int) l.get(1), (BigDecimal) l.get(2),
                     (Instant) l.get(3))
             );
         }
@@ -70,6 +62,38 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
         return userToPortfolio.containsKey(userName);
     }
 
+    synchronized Optional<PortfolioSnapshot> findSnapshot(String userName) {
+        final List<List<Object>> rows = userToPortfolio.get(userName);
+        if (rows == null) {
+            return Optional.empty();
+        }
+        final List<Holding> holdings = new ArrayList<>();
+        for (List<Object> row : rows) {
+            holdings.add(new Holding((String) row.get(0), (int) row.get(1),
+                    (BigDecimal) row.get(2), (Instant) row.get(3)));
+        }
+        return Optional.of(new PortfolioSnapshot(getCash(userName), holdings));
+    }
+
+    synchronized void saveHoldings(String userName, List<Holding> holdings) {
+        savePortfolio(userName, toHoldingRows(holdings));
+    }
+
+    /** Restores the saved state directly so recovery does not repeat a failed save. */
+    synchronized void restoreSnapshot(String userName, PortfolioSnapshot snapshot) {
+        userToPortfolio.put(userName, toHoldingRows(snapshot.holdings()));
+        userToCash.put(userName, snapshot.cash());
+    }
+
+    private static List<List<Object>> toHoldingRows(List<Holding> holdings) {
+        final List<List<Object>> rows = new ArrayList<>();
+        for (Holding holding : holdings) {
+            rows.add(holdingRow(holding.symbol(), holding.quantity(),
+                    holding.totalPurchaseCost(), holding.firstPurchasedAt()));
+        }
+        return rows;
+    }
+
     @Override
     public synchronized Portfolio getPortfolio(String userName) {
         Portfolio portfolio = new Portfolio();
@@ -87,48 +111,10 @@ public class SavePortfolioDataAccessObject implements SavePortfolioDataAccessInt
         return portfolio;
     }
 
-    public synchronized List<Order> getOrderHistory(String userName) {
-        return new ArrayList<Order>(userToOrderHistory.getOrDefault(userName, new ArrayList<Order>()));
-    }
-
-    @Override
-    public synchronized Optional<OrderAccountSnapshot> findAccount(String userName, String symbol) {
-        if (!hasPortfolio(userName)) {
-            return Optional.empty();
+    record PortfolioSnapshot(BigDecimal cash, List<Holding> holdings) {
+        PortfolioSnapshot {
+            Objects.requireNonNull(cash);
+            holdings = List.copyOf(holdings);
         }
-        return Optional.of(new OrderAccountSnapshot(getCash(userName),
-                getPortfolio(userName).getQuantity(symbol)));
-    }
-
-    @Override
-    public synchronized boolean commitTrade(Order order, OrderAccountSnapshot expected,
-                                            OrderAccountSnapshot updated) {
-        String userName = order.getUserID();
-        if (!hasPortfolio(userName)) {
-            return false;
-        }
-        // the account must not have changed since the order read it
-        Portfolio portfolio = getPortfolio(userName);
-        if (getCash(userName).compareTo(expected.cash()) != 0
-                || portfolio.getQuantity(order.getSymbol()) != expected.quantity()) {
-            return false;
-        }
-
-        if (order.getType() == OrderType.BUY) {
-            portfolio.addShares(order.getSymbol(), order.getQuantity(),
-                    order.getExecutionPrice(), order.getExecutedAt());
-        } else {
-            portfolio.removeShares(order.getSymbol(), order.getQuantity());
-        }
-
-        List<List<Object>> holdings = new ArrayList<List<Object>>();
-        for (Holding holding : portfolio.getHoldings()) {
-            holdings.add(saveHoldings(userName, holding.symbol(), holding.quantity(),
-                    holding.totalPurchaseCost(), holding.firstPurchasedAt()));
-        }
-        savePortfolio(userName, holdings);
-        saveCash(userName, updated.cash());
-        userToOrderHistory.computeIfAbsent(userName, name -> new ArrayList<Order>()).add(order);
-        return true;
     }
 }

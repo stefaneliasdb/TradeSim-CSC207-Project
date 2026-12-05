@@ -1,14 +1,15 @@
 package use_case.order;
 
+import entity.Holding;
+
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 
-/** Available cash and shares of the requested symbol at the time of the read. */
-public record OrderAccountSnapshot(BigDecimal cash, int quantity) {
+/** The cash and holdings used to validate a trade. */
+public record OrderAccountSnapshot(BigDecimal cash, List<Holding> holdings) {
     public OrderAccountSnapshot {
-        Objects.requireNonNull(cash, "Cash is required.");
-        if (cash.signum() < 0 || quantity < 0) {
-            throw new IllegalArgumentException("Cash and share quantity cannot be negative.");
-        }
+        Objects.requireNonNull(cash);
+        holdings = List.copyOf(holdings);
     }
 }

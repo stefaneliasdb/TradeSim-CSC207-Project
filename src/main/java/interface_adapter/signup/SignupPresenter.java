@@ -47,14 +47,4 @@ public class SignupPresenter implements SignupOutputBoundary {
         signupState.setSignupError(error);
         signupViewModel.notifyStateChanged();
     }
-
-    @Override
-    public void switchToLoginView() {
-        // an old error message should not still be showing the next time the signup view opens
-        signupViewModel.getState().setSignupError(null);
-        signupViewModel.notifyStateChanged();
-
-        viewManagerModel.setState(LoginViewModel.VIEW_NAME);
-        viewManagerModel.notifyViewChanged();
-    }
 }

@@ -33,26 +33,4 @@ class ViewNetworthPresenterTest {
         assertEquals(List.of(ViewNetworthViewModel.VIEW_NAME), switchedTo);
         assertEquals(ViewNetworthViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
     }
-
-    @Test
-    void backSwitchesToTheUserHomeView() {
-        final ViewManagerModel viewManagerModel = new ViewManagerModel();
-        viewManagerModel.setState(ViewNetworthViewModel.VIEW_NAME);
-        final List<String> switchedTo = new ArrayList<>();
-        viewManagerModel.addListener(() -> switchedTo.add(viewManagerModel.getCurrentViewName()));
-
-        new ViewNetworthPresenter(new ViewNetworthViewModel(), viewManagerModel).switchToUserHomeView();
-
-        assertEquals(List.of(UserHomeViewModel.VIEW_NAME), switchedTo);
-    }
-
-    @Test
-    void stocksButtonSwitchesToTheStockView() {
-        final ViewManagerModel viewManagerModel = new ViewManagerModel();
-        viewManagerModel.setState(UserHomeViewModel.VIEW_NAME);
-
-        new ViewNetworthPresenter(new ViewNetworthViewModel(), viewManagerModel).switchToStockView();
-
-        assertEquals(interface_adapter.ViewStockListViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
-    }
 }

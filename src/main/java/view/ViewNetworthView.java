@@ -1,8 +1,9 @@
 package view;
 
-import interface_adapter.ViewNetworth.ViewNetworthController;
+import interface_adapter.ViewNetworth.UserHomeViewModel;
 import interface_adapter.ViewNetworth.ViewNetworthViewModel;
 import interface_adapter.ViewNetworth.ViewNetworthViewModelListener;
+import interface_adapter.switch_view.SwitchViewController;
 
 import javax.swing.*;
 import java.math.BigDecimal;
@@ -21,7 +22,7 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
         private Map<LocalTime, BigDecimal> networthHistory;
         private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
         private final JButton backButton = new JButton("Back");
-        private ViewNetworthController viewNetworthController;
+        private SwitchViewController switchViewController;
 
         public ViewNetworthView(ViewNetworthViewModel viewNetworthViewModel) {
             setPreferredSize(new Dimension(700, 450));
@@ -34,11 +35,11 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
             topPanel.setOpaque(false);
             topPanel.add(backButton);
             add(topPanel, BorderLayout.NORTH);
-            backButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
+            backButton.addActionListener(evt -> switchViewController.execute(UserHomeViewModel.VIEW_NAME));
         }
 
-        public void setController(ViewNetworthController viewNetworthController) {
-            this.viewNetworthController = viewNetworthController;
+        public void setSwitchViewController(SwitchViewController switchViewController) {
+            this.switchViewController = switchViewController;
         }
 
         @Override

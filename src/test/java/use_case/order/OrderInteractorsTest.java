@@ -1,7 +1,9 @@
 package use_case.order;
 
+import entity.Holding;
 import entity.Order;
 import entity.OrderType;
+import entity.Portfolio;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -36,33 +38,30 @@ class OrderInteractorsTest {
     private static final Clock CLOCK = Clock.fixed(EXECUTED_AT, ZoneOffset.UTC);
     private static final PlaceOrderInputData REQUEST = new PlaceOrderInputData("Alice", "AAPL", 3);
 
-    private final AccountGateway accounts = new AccountGateway();
+    private final Accounts accounts = new Accounts();
     private final QuoteGateway quotes = new QuoteGateway();
     private final List<OrderOutputData> results = new ArrayList<>();
     private Consumer<OrderOutputData> presenter = results::add;
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void successfulTradeCommitsExactStateAndExecutedOrderBeforePresentation(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
+    void successfulTradeSavesPortfolioCashAndOrderBeforePresentation(Direction direction) {
         presenter = result -> {
-            assertEquals(1, accounts.history.size(), "State must be committed before FILLED is presented.");
+            assertEquals(1, accounts.history.size(), "The order must be saved before FILLED is presented.");
             assertTrue(result.isSuccess());
             results.add(result);
         };
 
         execute(direction, new PlaceOrderInputData(" Alice ", " aapl ", 3));
 
-        assertEquals("Alice", accounts.userID);
-        assertEquals("AAPL", accounts.symbol);
+        assertEquals("Alice", accounts.userName);
         assertEquals("AAPL", quotes.symbol);
         assertEquals(1, accounts.lookups);
         assertEquals(1, quotes.lookups);
-        assertEquals(1, accounts.commits);
-        assertSame(before, accounts.expected);
+        assertEquals(1, accounts.saves);
         assertEquals(direction == Direction.BUY ? new BigDecimal("69.625") : new BigDecimal("130.375"),
-                accounts.current.cash());
-        assertEquals(direction == Direction.BUY ? 8 : 2, accounts.current.quantity());
+                accounts.cash);
+        assertEquals(direction == Direction.BUY ? 8 : 2, accounts.quantity("AAPL"));
 
         final Order order = accounts.history.getFirst();
         assertNotNull(UUID.fromString(order.getOrderID()));
@@ -81,40 +80,37 @@ class OrderInteractorsTest {
 
     @Test
     void buyAcceptsExactBalanceWithoutRoundingFractionalPrices() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("0.37037036703703703670"), 0);
+        accounts.setAccount("0.37037036703703703670", "AAPL", 0);
         quotes.price = Optional.of(new BigDecimal("0.12345678901234567890"));
 
         execute(Direction.BUY, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(0, accounts.current.cash().signum());
-        assertEquals(3, accounts.current.quantity());
+        assertEquals(0, accounts.cash.signum());
+        assertEquals(3, accounts.quantity("AAPL"));
         assertEquals(new BigDecimal("0.37037036703703703670"), results.getFirst().getTotalValue());
     }
 
     @Test
     void sellAllowsAllOwnedSharesAndPreservesMoneyPrecision() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("0.01"), 3);
+        accounts.setAccount("0.01", "AAPL", 3);
         quotes.price = Optional.of(new BigDecimal("0.12345678901234567890"));
 
         execute(Direction.SELL, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(new BigDecimal("0.38037036703703703670"), accounts.current.cash());
-        assertEquals(0, accounts.current.quantity());
+        assertEquals(new BigDecimal("0.38037036703703703670"), accounts.cash);
+        assertEquals(0, accounts.quantity("AAPL"));
     }
 
     @ParameterizedTest
     @MethodSource("invalidRequests")
-    void invalidRequestDoesNotReadOrMutateAccount(Direction direction, PlaceOrderInputData request) {
-        final OrderAccountSnapshot before = accounts.current;
-
+    void invalidRequestDoesNotReadOrChangeAccount(Direction direction, PlaceOrderInputData request) {
         execute(direction, request);
 
-        assertRejected(OrderStatus.INVALID_REQUEST, before);
+        assertRejected(OrderStatus.INVALID_REQUEST);
         assertEquals(0, accounts.lookups);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     static Stream<Arguments> invalidRequests() {
@@ -136,13 +132,14 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void symbolNormalizationDoesNotDependOnDefaultLocale(Direction direction) {
+        accounts.setAccount("100.00", "IBM", 5);
         final Locale previous = Locale.getDefault();
         try {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             execute(direction, new PlaceOrderInputData(" Alice ", " ibm\t", 1));
-            assertEquals("IBM", accounts.symbol);
             assertEquals("IBM", quotes.symbol);
-            assertEquals("Alice", accounts.userID);
+            assertEquals("IBM", accounts.history.getFirst().getSymbol());
+            assertEquals("Alice", accounts.userName);
         }
         finally {
             Locale.setDefault(previous);
@@ -151,53 +148,46 @@ class OrderInteractorsTest {
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void missingAccountRejectsWithoutQuoteOrCommit(Direction direction) {
-        accounts.current = null;
+    void missingAccountRejectsWithoutQuoteOrSave(Direction direction) {
+        accounts.holdings = null;
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.ACCOUNT_NOT_FOUND, null);
+        assertRejected(OrderStatus.ACCOUNT_NOT_FOUND);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     @ParameterizedTest
     @EnumSource(Direction.class)
     void accountLookupFailureIsServiceUnavailable(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
         accounts.lookupFailure = new IllegalStateException("Storage offline");
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.SERVICE_UNAVAILABLE, before);
+        assertRejected(OrderStatus.SERVICE_UNAVAILABLE);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void invalidAccountGatewayResponseIsServiceUnavailable(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
-        accounts.nullLookup = true;
+    void missingCashIsServiceUnavailable(Direction direction) {
+        accounts.nullCash = true;
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.SERVICE_UNAVAILABLE, before);
+        assertRejected(OrderStatus.SERVICE_UNAVAILABLE);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     @ParameterizedTest
     @MethodSource("unavailableQuotes")
-    void unavailableQuoteRejectsWithoutMutation(Direction direction, Optional<BigDecimal> price) {
-        final OrderAccountSnapshot before = accounts.current;
+    void unavailableQuoteRejectsWithoutSaving(Direction direction, Optional<BigDecimal> price) {
         quotes.price = price;
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.QUOTE_UNAVAILABLE, before);
+        assertRejected(OrderStatus.QUOTE_UNAVAILABLE);
         assertEquals(1, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     static Stream<Arguments> unavailableQuotes() {
@@ -213,100 +203,79 @@ class OrderInteractorsTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void quoteGatewayFailureIsQuoteUnavailable(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
         quotes.failure = new IllegalStateException("Quote source offline");
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.QUOTE_UNAVAILABLE, before);
-        assertEquals(0, accounts.commits);
+        assertRejected(OrderStatus.QUOTE_UNAVAILABLE);
     }
 
     @Test
-    void buyRejectsInsufficientCashWithoutMutation() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("30.37499999999999999999"), 5);
-        final OrderAccountSnapshot before = accounts.current;
+    void buyRejectsInsufficientCashWithoutSaving() {
+        accounts.setAccount("30.37499999999999999999", "AAPL", 5);
 
         execute(Direction.BUY, REQUEST);
 
-        assertRejected(OrderStatus.INSUFFICIENT_CASH, before);
-        assertEquals(0, accounts.commits);
+        assertRejected(OrderStatus.INSUFFICIENT_CASH);
     }
 
     @Test
     void buyRejectsHoldingOverflowBeforeLookingUpQuote() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("1000"), Integer.MAX_VALUE - 2);
-        final OrderAccountSnapshot before = accounts.current;
+        accounts.setAccount("1000", "AAPL", Integer.MAX_VALUE - 2);
 
         execute(Direction.BUY, REQUEST);
 
-        assertRejected(OrderStatus.HOLDING_LIMIT_EXCEEDED, before);
+        assertRejected(OrderStatus.HOLDING_LIMIT_EXCEEDED);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     @Test
     void buyAllowsLargestSupportedHolding() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("1000"), Integer.MAX_VALUE - 3);
+        accounts.setAccount("1000", "AAPL", Integer.MAX_VALUE - 3);
 
         execute(Direction.BUY, REQUEST);
 
         assertTrue(results.getFirst().isSuccess());
-        assertEquals(Integer.MAX_VALUE, accounts.current.quantity());
+        assertEquals(Integer.MAX_VALUE, accounts.quantity("AAPL"));
     }
 
     @Test
     void sellRejectsInsufficientSharesBeforeLookingUpQuote() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("100"), 2);
-        final OrderAccountSnapshot before = accounts.current;
+        accounts.setAccount("100", "AAPL", 2);
 
         execute(Direction.SELL, REQUEST);
 
-        assertRejected(OrderStatus.INSUFFICIENT_SHARES, before);
+        assertRejected(OrderStatus.INSUFFICIENT_SHARES);
         assertEquals(0, quotes.lookups);
-        assertEquals(0, accounts.commits);
     }
 
     @Test
     void sellCannotCreateAShortPositionFromAMissingHolding() {
-        accounts.current = new OrderAccountSnapshot(new BigDecimal("100"), 0);
-        final OrderAccountSnapshot before = accounts.current;
+        accounts.setAccount("100", "AAPL", 0);
 
         execute(Direction.SELL, new PlaceOrderInputData("Alice", "AAPL", 1));
 
-        assertRejected(OrderStatus.INSUFFICIENT_SHARES, before);
-        assertEquals(0, accounts.commits);
+        assertRejected(OrderStatus.INSUFFICIENT_SHARES);
     }
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void commitConflictIsNotReportedAsFilled(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
-        accounts.acceptCommit = false;
+    void saveFailureIsServiceUnavailable(Direction direction) {
+        accounts.saveFailure = new IllegalStateException("Storage write failed");
 
         execute(direction, REQUEST);
 
-        assertRejected(OrderStatus.ACCOUNT_CHANGED, before);
-        assertEquals(1, accounts.commits);
-        assertSame(before, accounts.expected);
-        assertNotNull(accounts.updated);
+        assertEquals(1, results.size());
+        assertEquals(OrderStatus.SERVICE_UNAVAILABLE, results.getFirst().getStatus());
+        assertFalse(results.getFirst().isSuccess());
+        assertEquals(new BigDecimal("100.00"), accounts.cash);
+        assertEquals(5, accounts.quantity("AAPL"));
+        assertTrue(accounts.history.isEmpty());
     }
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void failedAtomicCommitIsServiceUnavailable(Direction direction) {
-        final OrderAccountSnapshot before = accounts.current;
-        accounts.commitFailure = new IllegalStateException("Atomic storage write failed");
-
-        execute(direction, REQUEST);
-
-        assertRejected(OrderStatus.SERVICE_UNAVAILABLE, before);
-        assertEquals(1, accounts.commits);
-    }
-
-    @ParameterizedTest
-    @EnumSource(Direction.class)
-    void presenterFailureAfterCommitPropagatesWithoutASecondResult(Direction direction) {
+    void presenterFailureAfterSavePropagatesWithoutASecondResult(Direction direction) {
         final IllegalStateException failure = new IllegalStateException("View closed");
         presenter = result -> {
             results.add(result);
@@ -315,7 +284,7 @@ class OrderInteractorsTest {
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> execute(direction, REQUEST)));
 
-        assertEquals(1, accounts.commits);
+        assertEquals(1, accounts.saves);
         assertEquals(1, accounts.history.size());
         assertEquals(1, results.size());
         assertEquals(OrderStatus.FILLED, results.getFirst().getStatus());
@@ -341,14 +310,14 @@ class OrderInteractorsTest {
         }
     }
 
-    private void assertRejected(OrderStatus status, OrderAccountSnapshot before) {
+    private void assertRejected(OrderStatus status) {
         assertEquals(1, results.size());
         final OrderOutputData result = results.getFirst();
         assertEquals(status, result.getStatus());
         assertFalse(result.isSuccess());
         assertNull(result.getOrderID());
         assertNull(result.getTotalValue());
-        assertSame(before, accounts.current);
+        assertEquals(0, accounts.saves);
         assertTrue(accounts.history.isEmpty());
     }
 
@@ -356,46 +325,58 @@ class OrderInteractorsTest {
         BUY, SELL
     }
 
-    /** Simulates the gateway's all-or-nothing contract without any I/O dependencies. */
-    private static final class AccountGateway implements OrderAccountGateway {
-        private OrderAccountSnapshot current = new OrderAccountSnapshot(new BigDecimal("100.00"), 5);
+    /** An account store that starts with 100.00 cash and five AAPL shares. */
+    private static final class Accounts implements OrderPortfolioDataAccessInterface {
         private final List<Order> history = new ArrayList<>();
+        private List<Holding> holdings;
+        private BigDecimal cash;
         private int lookups;
-        private int commits;
-        private String userID;
-        private String symbol;
-        private OrderAccountSnapshot expected;
-        private OrderAccountSnapshot updated;
+        private int saves;
+        private String userName;
         private RuntimeException lookupFailure;
-        private RuntimeException commitFailure;
-        private boolean nullLookup;
-        private boolean acceptCommit = true;
+        private RuntimeException saveFailure;
+        private boolean nullCash;
 
-        @Override
-        public Optional<OrderAccountSnapshot> findAccount(String requestedUserID, String requestedSymbol) {
-            lookups++;
-            userID = requestedUserID;
-            symbol = requestedSymbol;
-            if (lookupFailure != null) {
-                throw lookupFailure;
-            }
-            return nullLookup ? null : Optional.ofNullable(current);
+        Accounts() {
+            setAccount("100.00", "AAPL", 5);
+        }
+
+        void setAccount(String startingCash, String symbol, int quantity) {
+            cash = new BigDecimal(startingCash);
+            holdings = quantity == 0 ? List.of() : List.of(new Holding(
+                    symbol, quantity, BigDecimal.valueOf(quantity), EXECUTED_AT.minusSeconds(60)));
+        }
+
+        int quantity(String symbol) {
+            return new Portfolio(holdings).getQuantity(symbol);
         }
 
         @Override
-        public boolean commitTrade(Order order, OrderAccountSnapshot expectedSnapshot,
-                                   OrderAccountSnapshot updatedSnapshot) {
-            commits++;
-            expected = expectedSnapshot;
-            updated = updatedSnapshot;
-            if (commitFailure != null) {
-                throw commitFailure;
+        public Optional<OrderAccountSnapshot> findAccount(String requestedUserName) {
+            lookups++;
+            userName = requestedUserName;
+            if (lookupFailure != null) {
+                throw lookupFailure;
             }
-            if (!acceptCommit || current == null || current.quantity() != expected.quantity()
-                    || current.cash().compareTo(expected.cash()) != 0) {
-                return false;
+            if (holdings == null) {
+                return Optional.empty();
             }
-            current = updatedSnapshot;
+            if (nullCash) {
+                throw new IllegalStateException("Account cash has not been saved.");
+            }
+            return Optional.of(new OrderAccountSnapshot(cash, holdings));
+        }
+
+        @Override
+        public boolean commitTrade(Order order, OrderAccountSnapshot expected,
+                                   Portfolio updatedPortfolio, BigDecimal updatedCash) {
+            saves++;
+            assertEquals(new OrderAccountSnapshot(cash, holdings), expected);
+            if (saveFailure != null) {
+                throw saveFailure;
+            }
+            holdings = updatedPortfolio.getHoldings();
+            cash = updatedCash;
             history.add(order);
             return true;
         }

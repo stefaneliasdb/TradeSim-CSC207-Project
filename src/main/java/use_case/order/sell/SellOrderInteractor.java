@@ -2,9 +2,10 @@ package use_case.order.sell;
 
 import entity.Order;
 import entity.OrderType;
-import use_case.order.OrderAccountGateway;
+import entity.Portfolio;
 import use_case.order.OrderAccountSnapshot;
 import use_case.order.OrderOutputData;
+import use_case.order.OrderPortfolioDataAccessInterface;
 import use_case.order.OrderQuoteGateway;
 import use_case.order.OrderStatus;
 import use_case.order.PlaceOrderInputData;
@@ -19,11 +20,11 @@ import java.util.UUID;
 /** Validates and executes a sale of owned whole shares; short selling is unsupported. */
 public final class SellOrderInteractor implements SellOrderInputBoundary {
     private final OrderQuoteGateway quotes;
-    private final OrderAccountGateway accounts;
+    private final OrderPortfolioDataAccessInterface accounts;
     private final SellOrderOutputBoundary output;
     private final Clock clock;
 
-    public SellOrderInteractor(OrderQuoteGateway quotes, OrderAccountGateway accounts,
+    public SellOrderInteractor(OrderQuoteGateway quotes, OrderPortfolioDataAccessInterface accounts,
                                SellOrderOutputBoundary output, Clock clock) {
         this.quotes = Objects.requireNonNull(quotes);
         this.accounts = Objects.requireNonNull(accounts);
@@ -47,19 +48,18 @@ public final class SellOrderInteractor implements SellOrderInputBoundary {
 
         final Optional<OrderAccountSnapshot> account;
         try {
-            account = accounts.findAccount(userID, symbol);
+            account = accounts.findAccount(userID);
         }
         catch (RuntimeException exception) {
-            return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
-        }
-        if (account == null) {
             return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
         }
         if (account.isEmpty()) {
             return OrderOutputData.rejected(OrderStatus.ACCOUNT_NOT_FOUND);
         }
-        final OrderAccountSnapshot current = account.get();
-        if (current.quantity() < input.quantity()) {
+        final OrderAccountSnapshot before = account.get();
+        final Portfolio portfolio = new Portfolio(before.holdings());
+        final BigDecimal cash = before.cash();
+        if (portfolio.getQuantity(symbol) < input.quantity()) {
             return OrderOutputData.rejected(OrderStatus.INSUFFICIENT_SHARES);
         }
 
@@ -75,18 +75,22 @@ public final class SellOrderInteractor implements SellOrderInputBoundary {
         }
         final BigDecimal price = quote.get();
         final BigDecimal total = price.multiply(BigDecimal.valueOf(input.quantity()));
-        final OrderAccountSnapshot updated = new OrderAccountSnapshot(current.cash().add(total),
-                current.quantity() - input.quantity());
+
         final Order order = new Order(UUID.randomUUID().toString(), userID, symbol, OrderType.SELL,
                 input.quantity(), price, clock.instant());
-        final boolean committed;
+        // the trade itself: remove the shares and receive the money
+        portfolio.removeShares(symbol, input.quantity());
+        final BigDecimal newCash = cash.add(total);
+
         try {
-            committed = accounts.commitTrade(order, current, updated);
+            if (!accounts.commitTrade(order, before, portfolio, newCash)) {
+                return OrderOutputData.rejected(OrderStatus.ACCOUNT_CHANGED);
+            }
         }
         catch (RuntimeException exception) {
             return OrderOutputData.rejected(OrderStatus.SERVICE_UNAVAILABLE);
         }
-        return committed ? OrderOutputData.filled(order)
-                : OrderOutputData.rejected(OrderStatus.ACCOUNT_CHANGED);
+        return OrderOutputData.filled(order);
     }
+
 }

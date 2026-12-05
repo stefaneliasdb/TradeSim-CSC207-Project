@@ -4,7 +4,9 @@ import interface_adapter.ViewNetworth.UserHomeViewModel;
 import interface_adapter.ViewNetworth.UserHomeViewModelListener;
 import interface_adapter.ViewNetworth.UserHomeViewState;
 import interface_adapter.ViewNetworth.ViewNetworthController;
+import interface_adapter.ViewStockListViewModel;
 import interface_adapter.login.LoginViewModel;
+import interface_adapter.switch_view.SwitchViewController;
 
 import javax.swing.*;
 import java.awt.*;
@@ -23,6 +25,7 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
     private final UserHomeViewModel userHomeViewModel;
     private ViewNetworthController viewNetworthController;
+    private SwitchViewController switchViewController;
 
     public UserHomeView(UserHomeViewModel userHomeViewModel, LoginViewModel loginViewModel) {
         this.userHomeViewModel = userHomeViewModel;
@@ -76,8 +79,8 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
         JPanel leftPanel = new JPanel(new GridLayout(0, 1, 0, 8));
         leftPanel.setBackground(new Color(245, 245, 245));
         leftPanel.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
-        portfolioButton.addActionListener(evt -> viewNetworthController.switchToUserHomeView());
-        stocksButton.addActionListener(evt -> viewNetworthController.switchToStockView());
+        portfolioButton.addActionListener(evt -> switchViewController.execute(UserHomeViewModel.VIEW_NAME));
+        stocksButton.addActionListener(evt -> switchViewController.execute(ViewStockListViewModel.VIEW_NAME));
         leftPanel.add(portfolioButton);
         leftPanel.add(stocksButton);
         JPanel leftColumn = new JPanel(new BorderLayout());
@@ -92,6 +95,10 @@ public class UserHomeView extends JPanel implements UserHomeViewModelListener {
 
     public void setController(ViewNetworthController viewNetworthController) {
         this.viewNetworthController = viewNetworthController;
+    }
+
+    public void setSwitchViewController(SwitchViewController switchViewController) {
+        this.switchViewController = switchViewController;
     }
 
     @Override

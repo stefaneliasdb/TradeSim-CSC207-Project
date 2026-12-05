@@ -1,16 +1,12 @@
 package data_access;
 
-import entity.User;
 import use_case.view_networth.SaveNetworthDataAccessInterface;
-import use_case.view_networth.SavePortfolioDataAccessInterface;
-
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.LocalTime;
 
 public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInterface {
     private final String url = NetworthDataConfig.getUrl();
-    private SavePortfolioDataAccessObject savePortfolioDataAccessObject;
 
     public SaveNetworthDataAccessObject() {
         String sql = "CREATE TABLE IF NOT EXISTS userInfo (" +
@@ -41,10 +37,6 @@ public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInter
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    public void setPortfolioDataAccessObject (SavePortfolioDataAccessObject savePortfolioDataAccessObject) {
-        this.savePortfolioDataAccessObject = savePortfolioDataAccessObject;
     }
 }
 
