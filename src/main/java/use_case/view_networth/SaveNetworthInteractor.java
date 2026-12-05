@@ -5,7 +5,7 @@ import entity.Portfolio;
 import entity.User;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -59,7 +59,7 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
                 BigDecimal networth = getPortfolioWorth(portfolio).add(savedCash);
                 saveNetworthDataAccessObject.saveNetworth(
                         userName,
-                        LocalTime.now(),
+                        LocalDateTime.now(),
                         networth
                 );
                 saveNetworthPresenter.prepareSuccessView(

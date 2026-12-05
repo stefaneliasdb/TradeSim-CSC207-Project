@@ -1,17 +1,17 @@
 package use_case.view_networth;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 public class ViewNetworthOutputData {
-    Map<LocalTime, BigDecimal> networthHistory;
+    Map<LocalDateTime, BigDecimal> networthHistory;
 
-    public ViewNetworthOutputData(Map<LocalTime, BigDecimal> networthHistory) {
+    public ViewNetworthOutputData(Map<LocalDateTime, BigDecimal> networthHistory) {
         this.networthHistory = networthHistory;
     }
 
-    public Map<LocalTime, BigDecimal> getNetworthHistory() {
+    public Map<LocalDateTime, BigDecimal> getNetworthHistory() {
         return networthHistory;
     }
 }

@@ -5,7 +5,7 @@ import entity.Portfolio;
 import entity.User;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ public class ViewNetworthInteractor implements ViewNetworthInputBoundary {
 
     @Override
     public void execute(ViewNetworthInputData viewNetworthInputData) {
-        Map<LocalTime, BigDecimal> networthHistory = viewNetworthDataAccessObject.getHistory(
+        Map<LocalDateTime, BigDecimal> networthHistory = viewNetworthDataAccessObject.getHistory(
                 viewNetworthInputData.getUserName()
         );
         viewNetworthPresenter.prepareNetworthView(

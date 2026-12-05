@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -68,7 +68,7 @@ class SaveNetworthInteractorTest {
         final CountDownLatch firstSave = new CountDownLatch(1);
 
         @Override
-        public synchronized void saveNetworth(String userName, LocalTime timePeriod, BigDecimal networth) {
+        public synchronized void saveNetworth(String userName, LocalDateTime timePeriod, BigDecimal networth) {
             saved.add(networth);
             firstSave.countDown();
         }

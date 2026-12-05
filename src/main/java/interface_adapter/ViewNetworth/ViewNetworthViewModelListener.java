@@ -1,10 +1,10 @@
 package interface_adapter.ViewNetworth;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 public interface ViewNetworthViewModelListener {
 
-    void notifyPropertyChanged(Map<LocalTime, BigDecimal> networthHistory);
+    void notifyPropertyChanged(Map<LocalDateTime, BigDecimal> networthHistory);
 }

@@ -1,7 +1,7 @@
 package use_case.view_networth;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 
 public interface SaveNetworthDataAccessInterface {
     /**
@@ -10,5 +10,5 @@ public interface SaveNetworthDataAccessInterface {
      * @param timePeriod when the net worth was calculated
      * @param networth the net worth
      */
-    void saveNetworth(String userName, LocalTime timePeriod, BigDecimal networth);
+    void saveNetworth(String userName, LocalDateTime timePeriod, BigDecimal networth);
 }

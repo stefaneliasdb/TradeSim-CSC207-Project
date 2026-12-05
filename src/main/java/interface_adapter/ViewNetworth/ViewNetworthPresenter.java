@@ -5,7 +5,7 @@ import use_case.view_networth.ViewNetworthOutputBoundary;
 import use_case.view_networth.ViewNetworthOutputData;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 public class ViewNetworthPresenter implements ViewNetworthOutputBoundary {
@@ -20,7 +20,7 @@ public class ViewNetworthPresenter implements ViewNetworthOutputBoundary {
 
     @Override
     public void prepareNetworthView(ViewNetworthOutputData viewNetworthOutputData) {
-        Map<LocalTime, BigDecimal> networthHistory = viewNetworthOutputData.getNetworthHistory();
+        Map<LocalDateTime, BigDecimal> networthHistory = viewNetworthOutputData.getNetworthHistory();
         viewNetWorthViewModel.setNetworthHistory(networthHistory);
         viewNetWorthViewModel.firePropertyChanged();
 
