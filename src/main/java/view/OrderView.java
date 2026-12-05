@@ -4,7 +4,6 @@ import interface_adapter.order.OrderState;
 import interface_adapter.order.OrderViewModel;
 import interface_adapter.order.buy.BuyOrderController;
 import interface_adapter.order.sell.SellOrderController;
-import use_case.order.OrderStatus;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -241,11 +240,11 @@ public final class OrderView extends JPanel implements ActionListener, PropertyC
 
     private void render(OrderState state, String submittedUserID) {
         message.setText(state.message());
-        message.setForeground(state.status() == OrderStatus.FILLED
+        message.setForeground(state.isFilled()
                 ? new Color(0, 100, 40) : new Color(150, 30, 30));
         total.setText(state.totalText().isEmpty() ? "" : "Trade value: " + state.totalText());
         orderID.setText(state.orderID() == null ? "" : "Order: " + state.orderID());
-        if (state.status() == OrderStatus.FILLED && refreshedOrderIDs.add(state.orderID())) {
+        if (state.isFilled() && refreshedOrderIDs.add(state.orderID())) {
             try {
                 refreshPortfolio.accept(submittedUserID == null ? currentUserId.get() : submittedUserID);
             }

@@ -20,7 +20,7 @@ public final class OrderActivityView extends JPanel {
 
     public OrderActivityView(OrderActivityViewModel orderActivityViewModel) {
         super(new BorderLayout(6, 6));
-        setBorder(BorderFactory.createTitledBorder("Local practice account · USD"));
+        setBorder(BorderFactory.createTitledBorder("Trading account · USD"));
         JPanel balances = new JPanel(new GridLayout(0, 1, 2, 4));
         cash.setName("practiceCash");
         holdings.setName("practiceHoldings");
@@ -51,7 +51,7 @@ public final class OrderActivityView extends JPanel {
         history.setText(state.trades().isEmpty() ? "No executed orders yet."
                 : String.join("\n", state.trades()));
         history.setCaretPosition(0);
-        notice.setText("Saved locally; account data is kept between runs.");
+        notice.setText("Trade data is kept while the app is open.");
     }
 
     private void showRefreshError() {
