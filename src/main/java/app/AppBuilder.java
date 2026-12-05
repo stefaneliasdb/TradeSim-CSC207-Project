@@ -7,7 +7,7 @@ import data_access.SavePortfolioDataAccessObject;
 import data_access.LoginUserDataAccessObject;
 import data_access.StockMarketDataAccessObject;
 import data_access.ViewNetworthDataAccessObject;
-import data_access.order.StockOrderQuoteGateway;
+import data_access.order.StockOrderQuoteAdapter;
 import entity.HistoricalPrice;
 import entity.User;
 import entity.UserFactory;
@@ -184,7 +184,7 @@ public class AppBuilder {
                 stockListViewModel);
 
         // Buy and sell orders act on the logged-in user's portfolio and cash
-        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(stockMarketDataAccessObject, "USD");
+        final StockOrderQuoteAdapter quotes = new StockOrderQuoteAdapter(stockMarketDataAccessObject, "USD");
         final OrderViewModel orderViewModel = new OrderViewModel();
         final BuyOrderController buyOrderController = new BuyOrderController(new BuyOrderInteractor(
                 quotes, orderTrades,

@@ -17,7 +17,7 @@ public final class OrderOutputData {
         this.totalValue = totalValue;
     }
 
-    /** Call only after the account gateway successfully commits the trade. */
+    /** Call only after the trade is committed. */
     public static OrderOutputData filled(Order order) {
         Objects.requireNonNull(order);
         return new OrderOutputData(OrderStatus.FILLED, order.getOrderID(), order.getTotalValue());

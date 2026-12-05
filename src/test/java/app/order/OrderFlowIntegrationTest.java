@@ -3,7 +3,7 @@ package app.order;
 import data_access.OrderAccountDataAccessObject;
 import data_access.OrderTradeDataAccessObject;
 import data_access.SavePortfolioDataAccessObject;
-import data_access.order.StockOrderQuoteGateway;
+import data_access.order.StockOrderQuoteAdapter;
 import entity.Holding;
 import entity.Order;
 import entity.OrderType;
@@ -50,7 +50,7 @@ class OrderFlowIntegrationTest {
         final OrderAccountDataAccessObject orders = new OrderAccountDataAccessObject();
         final OrderTradeDataAccessObject accounts = new OrderTradeDataAccessObject(portfolios, orders);
         final Stock apple = new Stock("AAPL", "Apple", "USD", new BigDecimal("10.125"));
-        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter quotes = new StockOrderQuoteAdapter(symbol ->
                 "AAPL".equals(symbol) ? Optional.of(apple) : Optional.empty(), "USD");
         final List<OrderOutputData> results = new ArrayList<>();
 
@@ -94,7 +94,7 @@ class OrderFlowIntegrationTest {
         final SavePortfolioDataAccessObject portfolios = accountWithMsft("1.00", now.minusSeconds(60));
         final OrderAccountDataAccessObject orders = new OrderAccountDataAccessObject();
         final OrderTradeDataAccessObject accounts = new OrderTradeDataAccessObject(portfolios, orders);
-        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter quotes = new StockOrderQuoteAdapter(symbol ->
                 Optional.of(new Stock(symbol, "Apple", "USD", new BigDecimal("10.125"))), "USD");
         final List<OrderOutputData> results = new ArrayList<>();
 
@@ -133,7 +133,7 @@ class OrderFlowIntegrationTest {
 
         portfolios.failAfter = failedSave;
         orders.failAfterOrderSave = failedSave == FailedSave.ORDER;
-        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter quotes = new StockOrderQuoteAdapter(symbol ->
                 Optional.of(new Stock(symbol, "Apple", "USD", new BigDecimal("10.125"))), "USD");
         final List<OrderOutputData> results = new ArrayList<>();
         final PlaceOrderInputData input = new PlaceOrderInputData("Alice", "AAPL", 1);
@@ -162,7 +162,7 @@ class OrderFlowIntegrationTest {
         final OrderAccountDataAccessObject orders = new OrderAccountDataAccessObject();
         final OrderTradeDataAccessObject accounts = new OrderTradeDataAccessObject(portfolios, orders);
         final List<OrderOutputData> results = new ArrayList<>();
-        final StockOrderQuoteGateway quotes = new StockOrderQuoteGateway(symbol -> {
+        final StockOrderQuoteAdapter quotes = new StockOrderQuoteAdapter(symbol -> {
             portfolios.savePortfolio("Alice", List.of(List.of("MSFT", 3, new BigDecimal("15"), earlier)));
             return Optional.of(new Stock(symbol, "Apple", "USD", new BigDecimal("10.125")));
         }, "USD");

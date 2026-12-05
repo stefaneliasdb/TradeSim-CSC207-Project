@@ -39,7 +39,7 @@ class OrderInteractorsTest {
     private static final PlaceOrderInputData REQUEST = new PlaceOrderInputData("Alice", "AAPL", 3);
 
     private final Accounts accounts = new Accounts();
-    private final QuoteGateway quotes = new QuoteGateway();
+    private final StubQuotes quotes = new StubQuotes();
     private final List<OrderOutputData> results = new ArrayList<>();
     private Consumer<OrderOutputData> presenter = results::add;
 
@@ -202,7 +202,7 @@ class OrderInteractorsTest {
 
     @ParameterizedTest
     @EnumSource(Direction.class)
-    void quoteGatewayFailureIsQuoteUnavailable(Direction direction) {
+    void quoteProviderFailureIsQuoteUnavailable(Direction direction) {
         quotes.failure = new IllegalStateException("Quote source offline");
 
         execute(direction, REQUEST);
@@ -382,7 +382,7 @@ class OrderInteractorsTest {
         }
     }
 
-    private static final class QuoteGateway implements OrderQuoteGateway {
+    private static final class StubQuotes implements OrderQuoteDataAccessInterface {
         private Optional<BigDecimal> price = Optional.of(new BigDecimal("10.125"));
         private RuntimeException failure;
         private int lookups;

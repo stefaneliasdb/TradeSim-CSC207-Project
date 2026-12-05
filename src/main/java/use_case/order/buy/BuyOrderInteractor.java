@@ -6,7 +6,7 @@ import entity.Portfolio;
 import use_case.order.OrderAccountSnapshot;
 import use_case.order.OrderOutputData;
 import use_case.order.OrderPortfolioDataAccessInterface;
-import use_case.order.OrderQuoteGateway;
+import use_case.order.OrderQuoteDataAccessInterface;
 import use_case.order.OrderStatus;
 import use_case.order.PlaceOrderInputData;
 
@@ -19,12 +19,12 @@ import java.util.UUID;
 
 /** Validates and executes a purchase of whole shares through the Order boundaries. */
 public final class BuyOrderInteractor implements BuyOrderInputBoundary {
-    private final OrderQuoteGateway quotes;
+    private final OrderQuoteDataAccessInterface quotes;
     private final OrderPortfolioDataAccessInterface accounts;
     private final BuyOrderOutputBoundary output;
     private final Clock clock;
 
-    public BuyOrderInteractor(OrderQuoteGateway quotes, OrderPortfolioDataAccessInterface accounts,
+    public BuyOrderInteractor(OrderQuoteDataAccessInterface quotes, OrderPortfolioDataAccessInterface accounts,
                               BuyOrderOutputBoundary output, Clock clock) {
         this.quotes = Objects.requireNonNull(quotes);
         this.accounts = Objects.requireNonNull(accounts);
@@ -34,7 +34,7 @@ public final class BuyOrderInteractor implements BuyOrderInputBoundary {
 
     @Override
     public void execute(PlaceOrderInputData input) {
-        // Presentation runs after execution, outside gateway failure handling.
+        // Presentation runs after execution, outside data access error handling.
         output.present(placeOrder(input));
     }
 
