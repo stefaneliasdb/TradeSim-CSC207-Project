@@ -56,10 +56,7 @@ The API retrieves real-time stock market data, such as share prices, which the T
 ---
 ## Design Diagrams
 ### UML Class Diagram
-### Sequence Diagrams
 ---
 ## How to Run
 [Instructions for running the program.]
----
-## Notes
-[Any additional project information]
+
