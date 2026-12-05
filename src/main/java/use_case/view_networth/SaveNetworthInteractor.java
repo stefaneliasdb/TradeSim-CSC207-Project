@@ -1,6 +1,7 @@
 package use_case.view_networth;
 
 import entity.Holding;
+import entity.Portfolio;
 import entity.User;
 
 import java.math.BigDecimal;
@@ -32,13 +33,13 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
         this.saveNetworthPresenter = saveNetworthPresenter;
     }
 
-    private BigDecimal getPortfolioWorth(User user) {
+    private BigDecimal getPortfolioWorth(Portfolio portfolio) {
         // an empty portfolio is worth nothing
-        if (user.getPortfolio() == null || user.getPortfolio().getHoldings().isEmpty()) {
+        if (portfolio == null || portfolio.getHoldings().isEmpty()) {
             return BigDecimal.ZERO;
         }
         BigDecimal total = BigDecimal.ZERO;
-        for (Holding holding : user.getPortfolio().getHoldings()) {
+        for (Holding holding : portfolio.getHoldings()) {
             BigDecimal price = networthStockPriceDataAccessObject.findPrice(holding.symbol())
                     .orElseThrow(() -> new RuntimeException("No price for " + holding.symbol()));
             total = total.add(price.multiply(BigDecimal.valueOf(holding.quantity())));
@@ -50,20 +51,19 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
         Runnable saveTask = () -> {
             try {
-                // trades change the saved portfolio and cash, so load the latest each time
+                // trades change the saved portfolio and cash, so read the latest each time
                 String userName = currentUser.getUserName();
-                currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userName));
+                Portfolio portfolio = savePortfolioDataAccessObject.getPortfolio(userName);
                 BigDecimal savedCash = savePortfolioDataAccessObject.getCash(userName);
-                currentUser.updateCash(savedCash.subtract(currentUser.getUserCash()));
 
-                BigDecimal networth = getPortfolioWorth(currentUser).add(currentUser.getUserCash());
+                BigDecimal networth = getPortfolioWorth(portfolio).add(savedCash);
                 saveNetworthDataAccessObject.saveNetworth(
-                        currentUser.getUserName(),
+                        userName,
                         LocalTime.now(),
                         networth
                 );
                 saveNetworthPresenter.prepareSuccessView(
-                        new SaveNetworthOutputData(currentUser.getUserName(), networth));
+                        new SaveNetworthOutputData(userName, networth));
             } catch (RuntimeException e) {
                 // A scheduled task that throws is stopped without printing anything,
                 // so print the error on the console before throwing it again.
@@ -87,7 +87,6 @@ public class SaveNetworthInteractor implements SaveNetworthInputBoundary{
                 savePortfolioDataAccessObject.savePortfolio(userName, new ArrayList<>());
                 savePortfolioDataAccessObject.saveCash(userName, currentUser.getUserCash());
             }
-            currentUser.setPortfolio(savePortfolioDataAccessObject.getPortfolio(userName));
             repeatTask(1, currentUser);
         } else {
             throw new RuntimeException("User does not exist. Username:" + userName) {

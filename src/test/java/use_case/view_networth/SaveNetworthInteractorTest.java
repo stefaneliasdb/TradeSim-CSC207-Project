@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -106,7 +107,6 @@ class SaveNetworthInteractorTest {
         assertTrue(portfolios.saved.get("Harris").isEmpty());
         // and the user's starting cash
         assertEquals(new BigDecimal("10000"), portfolios.cash_.get("Harris"));
-        assertTrue(harris.getPortfolio().getHoldings().isEmpty());
 
         // net worth = cash + 0 for the empty portfolio
         assertTrue(networth.firstSave.await(5, TimeUnit.SECONDS));
@@ -153,7 +153,9 @@ class SaveNetworthInteractorTest {
 
         assertTrue(networth.firstSave.await(5, TimeUnit.SECONDS));
         assertEquals(new BigDecimal("9619.50"), networth.saved.get(0));
-        assertEquals(new BigDecimal("9619.50"), harris.getUserCash());
+        // the saved cash is used directly; the user object is not changed
+        assertEquals(new BigDecimal("10000"), harris.getUserCash());
+        assertNull(harris.getPortfolio());
     }
 
     @Test
