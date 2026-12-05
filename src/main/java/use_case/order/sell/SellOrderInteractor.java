@@ -6,7 +6,7 @@ import entity.Portfolio;
 import use_case.order.OrderAccountSnapshot;
 import use_case.order.OrderOutputData;
 import use_case.order.OrderPortfolioDataAccessInterface;
-import use_case.order.OrderQuoteGateway;
+import use_case.order.OrderQuoteDataAccessInterface;
 import use_case.order.OrderStatus;
 import use_case.order.PlaceOrderInputData;
 
@@ -19,12 +19,12 @@ import java.util.UUID;
 
 /** Validates and executes a sale of owned whole shares; short selling is unsupported. */
 public final class SellOrderInteractor implements SellOrderInputBoundary {
-    private final OrderQuoteGateway quotes;
+    private final OrderQuoteDataAccessInterface quotes;
     private final OrderPortfolioDataAccessInterface accounts;
     private final SellOrderOutputBoundary output;
     private final Clock clock;
 
-    public SellOrderInteractor(OrderQuoteGateway quotes, OrderPortfolioDataAccessInterface accounts,
+    public SellOrderInteractor(OrderQuoteDataAccessInterface quotes, OrderPortfolioDataAccessInterface accounts,
                                SellOrderOutputBoundary output, Clock clock) {
         this.quotes = Objects.requireNonNull(quotes);
         this.accounts = Objects.requireNonNull(accounts);

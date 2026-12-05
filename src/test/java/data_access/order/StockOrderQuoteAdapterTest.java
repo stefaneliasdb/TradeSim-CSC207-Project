@@ -12,58 +12,58 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class StockOrderQuoteGatewayTest {
+class StockOrderQuoteAdapterTest {
     @Test
     void adaptsTeamStockProviderWithoutRoundingPrice() {
         final AtomicReference<String> requested = new AtomicReference<>();
         final BigDecimal price = new BigDecimal("123.45678901234567890");
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol -> {
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol -> {
             requested.set(symbol);
             return Optional.of(new Stock("aapl", "Apple", "usd", price));
         }, "USD");
 
-        assertEquals(Optional.of(price), gateway.findPrice("AAPL"));
+        assertEquals(Optional.of(price), adapter.findPrice("AAPL"));
         assertEquals("AAPL", requested.get());
     }
 
     @Test
     void absentStockProducesNoQuote() {
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol -> Optional.empty(), "USD");
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol -> Optional.empty(), "USD");
 
-        assertTrue(gateway.findPrice("AAPL").isEmpty());
+        assertTrue(adapter.findPrice("AAPL").isEmpty());
     }
 
     @Test
     void foreignCurrencyIsRejectedInsteadOfTreatingItAsDollarCash() {
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol ->
                 Optional.of(new Stock("AAPL", "Apple", "CAD", BigDecimal.TEN)), "USD");
 
-        assertTrue(gateway.findPrice("AAPL").isEmpty());
+        assertTrue(adapter.findPrice("AAPL").isEmpty());
     }
 
     @Test
     void mismatchedSymbolCannotBeUsedToExecuteRequestedOrder() {
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol ->
                 Optional.of(new Stock("MSFT", "Microsoft", "USD", BigDecimal.TEN)), "USD");
 
-        assertTrue(gateway.findPrice("AAPL").isEmpty());
+        assertTrue(adapter.findPrice("AAPL").isEmpty());
     }
 
     @Test
     void zeroMarketPriceIsRejected() {
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol ->
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol ->
                 Optional.of(new Stock("AAPL", "Apple", "USD", BigDecimal.ZERO)), "USD");
 
-        assertTrue(gateway.findPrice("AAPL").isEmpty());
+        assertTrue(adapter.findPrice("AAPL").isEmpty());
     }
 
     @Test
     void providerFailurePropagatesToUseCaseBoundary() {
         final IllegalStateException failure = new IllegalStateException("Market service offline");
-        final StockOrderQuoteGateway gateway = new StockOrderQuoteGateway(symbol -> {
+        final StockOrderQuoteAdapter adapter = new StockOrderQuoteAdapter(symbol -> {
             throw failure;
         }, "USD");
 
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> gateway.findPrice("AAPL")));
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> adapter.findPrice("AAPL")));
     }
 }
