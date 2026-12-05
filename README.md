@@ -46,9 +46,9 @@ execution time. Validates its inputs and calculates the total trade value.
 ---
 ## API Usage
 
-**API Name:** Tickerbot
+**API Name:** Twelve Data
 
-**Documentation:** [https://tickerbot.io/](https://tickerbot.io/)
+**Documentation:** .[https://twelvedata.com/).
 
 **How it is used in the program:**  
 The API retrieves real-time stock market data, such as share prices, which the TradeSim program uses to display up-to-date financial information to users.
