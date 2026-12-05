@@ -3,7 +3,7 @@ package data_access;
 import use_case.view_networth.SaveNetworthDataAccessInterface;
 import java.math.BigDecimal;
 import java.sql.*;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 
 public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInterface {
     private final String url = NetworthDataConfig.getUrl();
@@ -24,7 +24,7 @@ public class SaveNetworthDataAccessObject implements SaveNetworthDataAccessInter
     }
 
     @Override
-    public void saveNetworth(String userName, LocalTime timePeriod, BigDecimal networth) {
+    public void saveNetworth(String userName, LocalDateTime timePeriod, BigDecimal networth) {
         String sql = "INSERT INTO userInfo (userName, timePeriod, userNetworth) VALUES (?, ?, ?)";
 
         try (Connection conn = DriverManager.getConnection(url);

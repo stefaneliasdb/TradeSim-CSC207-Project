@@ -7,7 +7,7 @@ import interface_adapter.switch_view.SwitchViewController;
 
 import javax.swing.*;
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.awt.*;
@@ -19,8 +19,8 @@ import java.util.TreeMap;
 
 
 public class ViewNetworthView extends JPanel implements ViewNetworthViewModelListener {
-        private Map<LocalTime, BigDecimal> networthHistory;
-        private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
+        private Map<LocalDateTime, BigDecimal> networthHistory;
+        private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm");
         private final JButton backButton = new JButton("Back");
         private SwitchViewController switchViewController;
 
@@ -43,7 +43,7 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
         }
 
         @Override
-        public void notifyPropertyChanged(Map<LocalTime, BigDecimal> networthHistory) {
+        public void notifyPropertyChanged(Map<LocalDateTime, BigDecimal> networthHistory) {
             this.networthHistory = networthHistory;
             repaint();
         }
@@ -86,10 +86,10 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
             }
 
             // 4. Find Min and Max Net Worth for Y-axis scaling
-            List<Map.Entry<LocalTime, BigDecimal>> entries = new ArrayList<>(new TreeMap<>(networthHistory).entrySet());
+            List<Map.Entry<LocalDateTime, BigDecimal>> entries = new ArrayList<>(new TreeMap<>(networthHistory).entrySet());
             BigDecimal minVal = entries.get(0).getValue();
             BigDecimal maxVal = entries.get(0).getValue();
-            for (Map.Entry<LocalTime, BigDecimal> entry : entries) {
+            for (Map.Entry<LocalDateTime, BigDecimal> entry : entries) {
                 if (entry.getValue().compareTo(minVal) < 0) minVal = entry.getValue();
                 if (entry.getValue().compareTo(maxVal) > 0) maxVal = entry.getValue();
             }
@@ -131,7 +131,7 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
             int[] yPoints = new int[n];
 
             for (int i = 0; i < n; i++) {
-                LocalTime time = entries.get(i).getKey();
+                LocalDateTime time = entries.get(i).getKey();
                 BigDecimal val = entries.get(i).getValue();
 
                 // Calculate X coordinate (centered if only 1 point)
@@ -147,7 +147,7 @@ public class ViewNetworthView extends JPanel implements ViewNetworthViewModelLis
                 g2.setColor(Color.BLACK);
                 g2.drawLine(xPoints[i], height - padding, xPoints[i], height - padding + 5);
                 String timeLabel = time.format(timeFormatter);
-                g2.drawString(timeLabel, xPoints[i] - 22, height - padding + 20);
+                g2.drawString(timeLabel, xPoints[i] - 32, height - padding + 20);
             }
 
             // Draw connecting line segments
